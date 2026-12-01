@@ -3,7 +3,7 @@
 # Python 3.11-3.13 (checked with `pip install --dry-run`). triage_binary.py and baseline.py also write
 # the installed versions into each preds-*.json, so a result file records what produced it.
 torch==2.15.0
-transformers==5.23.0
+transformers==5.24.1
 peft==0.22.0
 accelerate==1.16.0
 datasets==5.2.0
