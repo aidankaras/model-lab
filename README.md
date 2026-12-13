@@ -10,8 +10,8 @@ Two questions about models used in the author's own assistant setup, tested on r
 
 **Results**
 
-- **Email triage.** On 150 held-out emails hand-labeled by the author, a LoRA-tuned Qwen2.5-0.5B was right 70.0% of the time and TF-IDF + logistic regression 68.0%. The paired difference is +2.0 points (95% CI -4.8 to +8.8; McNemar p = 0.70), so at this sample size the two cannot be told apart, and the interval excludes a LoRA advantage above 8.8 points. TF-IDF trains in 1.5 s instead of 283 s and answers in about 1 ms instead of 92 ms. The existing regex filter caught 1 of 71 important emails.
-- **Graders.** Five LLM graders scored the same 108 answers and reordered the models: gemini-3.7-flash passed 35 of kimi-k2.6's 36 answers and 11 of deepseek-v4.1-flash's, while claude-sonnet-5.5 passed 18 and 32. glm-5.3-flash had the lowest cost per passed task under each of the three graders that scored all three models ($0.0006 to $0.0010), and kimi-k2.6 the highest under all five.
+- **Email triage.** On 150 held-out emails hand-labeled by the author, a LoRA-tuned Qwen2.5-0.5B was right 70.0% of the time and TF-IDF + logistic regression 68.0%. The paired difference is +2.0 points (95% CI -4.8 to +8.8; McNemar p = 0.70), so at this sample size the two cannot be told apart, and the interval excludes a LoRA advantage above 8.8 points. TF-IDF trains in 1.45 s instead of 283 s and answers in about 1 ms instead of 92 ms. The existing regex filter caught 1 of 71 important emails.
+- **Graders.** Five LLM graders scored the same 72 kimi and deepseek answers (three of them also scored glm's 36) and reordered the models: gemini-3.7-flash passed 35 of kimi-k2.6's 36 answers and 11 of deepseek-v4.1-flash's, while claude-sonnet-5.5 passed 18 and 32. glm-5.3-flash had the lowest cost per passed task under each of the three graders that scored all three models ($0.0006 to $0.0010), and kimi-k2.6 the highest under all five.
 - **Reasoning effort.** Raising effort from low to high did not raise pass counts consistently (out of 12 under gpt-6-luna: kimi 5/5/7, deepseek 4/7/3, glm 7/5/5).
 
 ![Accuracy and F1 with 95% bootstrap intervals for regex rules, zero-shot 1.5B, TF-IDF and LoRA 0.5B on 150 emails](docs/email-triage.svg)
@@ -36,7 +36,7 @@ Binary "needs attention / skip" on 150 held-out real emails, hand-labeled by the
 | Always "skip" (majority class) | .527 | n/a | .000 | .000 | n/a | none |
 | Existing regex rules¹ | .533 (.453-.613) | 1.000 | .014 | .028 (.000-.088) | n/a | n/a |
 | Zero-shot Qwen2.5-1.5B-Instruct² | .447 (.367-.527) | .458 | .915 | .610 (.530-.682) | 1561 / 2076 ms | none |
-| TF-IDF + logistic regression | .680 (.600-.753) | .658 | .676 | .667 (.571-.748) | 1 / 7 ms³ | 1.5 s |
+| TF-IDF + logistic regression | .680 (.600-.753) | .658 | .676 | .667 (.571-.748) | 1 / 7 ms³ | 1.45 s |
 | LoRA-tuned Qwen2.5-0.5B | .700 (.627-.773) | .691 | .662 | .676 (.576-.761) | 92 / 138 ms | 283 s |
 
 Intervals: 95% percentile bootstrap over emails, 2000 resamples. Paired comparisons against LoRA:
@@ -57,7 +57,7 @@ What this says:
 
 - The regex rules flag 1 email of 150 as important. They score above the majority class only because of that one hit; as a filter for important mail they do almost nothing, so beating them is a low bar.
 - The zero-shot model gets high recall by calling 142 of 150 emails important (77 false positives, 2 true negatives), which puts its accuracy below the majority class. That run used the old scoring.
-- LoRA and TF-IDF disagree on 27 of 150 emails, split 15 to 12. The interval for the difference runs from -4.8 to +8.8 points, so the data are consistent with no gain and with a gain of several points. At this data size, the fine-tune shows no measurable benefit for about 200 times the training time and about 90 times the median latency. Whether more labeled data would separate them is untested: there is no learning curve.
+- LoRA and TF-IDF disagree on 27 of 150 emails, split 15 to 12. The interval for the difference runs from -4.8 to +8.8 points, so the data are consistent with no gain and with a gain of several points. At this data size, the fine-tune shows no measurable benefit for about 200 times the training time and a median latency of 92 ms against about 1 ms. Whether more labeled data would separate them is untested: there is no learning curve.
 - The numbers came from these scripts (`email_triage/baseline.py`, `email_triage/triage_binary.py`, `email_triage/make_results.py`) on the private data. Library versions for that run were not recorded; `requirements-train.txt` now pins a stack, and new runs write installed versions into each predictions file. Since that run, the zero-shot scoring, the latency timing span and the p95 rule (now nearest rank) have changed; the LoRA, TF-IDF and rules accuracy numbers do not depend on those changes. Source: [`results/email-triage/lora-triage.json`](results/email-triage/lora-triage.json).
 
 ## Model comparison
@@ -89,7 +89,7 @@ The same answers under each of five graders (passes out of 36, cost per pass):
 What this says:
 
 - Which model passes more depends on the grader. kimi has the most passes (or ties for most) under luna, gemini and deepseek-v4-pro; deepseek has more than kimi under sonnet and step-5, which did not grade glm. On a single cell, kimi at low effort got 4/12 from sonnet and 12/12 from gemini.
-- The majority-of-three column inherits this: two of its three graders are among the most generous to kimi, so kimi leads there (29/36). It is not a cleaner answer than any single grader.
+- The majority-of-three column inherits this: two of its three graders pass kimi far more often than luna does (gemini 35, deepseek-v4-pro 29, luna 17), so kimi leads there (29/36). It is not a cleaner answer than any single grader.
 - The cost ranking is steadier than the quality ranking: kimi costs the most per pass under every grader, and glm the least under every grader that scored it alongside both others. glm was not graded by sonnet or step-5.
 - No grader in this repo is checked against human judgement, so none of these pass counts is known to be right.
 
@@ -109,7 +109,7 @@ Every result file, and what the model names refer to, is described in [`results/
 
 ## What this does not show
 
-- **Email.** One labeler for the 150 test emails; accuracy intervals are about ±7 points wide. One LoRA run (seed 0), so its run-to-run variance is unknown. Hyperparameters (TF-IDF `C=4.0`, n-gram and `min_df` settings; LoRA 4 epochs, learning rate 3e-4, rank 16) were set by hand with no validation split and no record of how, so some tuning against the test set cannot be ruled out. The 263 training labels come from an LLM, and how often they agree with the author's own labels was never measured; that agreement caps what any system trained on them can reach. The zero-shot row is stale and the regex row cannot be inspected. Latencies are for one CPU machine.
+- **Email.** One labeler for the 150 test emails; accuracy intervals are about ±7 to 8 points wide. One LoRA run (seed 0), so its run-to-run variance is unknown. Hyperparameters (TF-IDF `C=4.0`, n-gram and `min_df` settings; LoRA 4 epochs, learning rate 3e-4, rank 16) were set by hand with no validation split and no record of how, so some tuning against the test set cannot be ruled out. The 263 training labels come from an LLM, and how often they agree with the author's own labels was never measured; that agreement caps what any system trained on them can reach. The zero-shot row is stale and the regex row cannot be inspected. Latencies are for one CPU machine.
 - **Model comparison.** All grading is by LLMs, with no human check. Each cell has 12 graded answers (6 tasks x 2 runs). Per-answer verdicts are not published, so agreement statistics cannot be computed and the majority column cannot be recomputed from scratch. Task prompts, answers and the harness are private, so none of these experiments can be rerun from this repo. Input tokens per run differ by model on identical tasks (about 4.2k for kimi, 7.4k for deepseek, 11.9k for glm) and the repo does not record why. Several of the other experiments have one rater and one or two runs.
 - **Names and prices** are provider IDs and prices as recorded at run time through an OpenAI-compatible router; they will go stale.
 

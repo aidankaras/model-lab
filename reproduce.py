@@ -71,6 +71,12 @@ def email_section() -> tuple[list[str], list[str], list[str]]:
         f1 = f"{f3(r['f1'])} ({f3(m['f1_ci'][0])}-{f3(m['f1_ci'][1])})"
         lines.append(f"| {name} | {acc} | {f3(r['precision'])} | {f3(r['recall'])} | {f1} |")
         must += [acc, f1]
+    for key in ("zeroshot", "tfidf", "lora"):  # latency and training time are read from the file, not recomputed
+        m = d["models"][key]
+        must.append(f"| {m['p50_ms']:g} / {m['p95_ms']:g} ms")
+    must += [f"{d['models']['tfidf']['train_seconds']} s", f"{d['models']['lora']['train_seconds']} s"]
+    rules = d["models"]["production-rules"]
+    must.append(f"caught {rules['tp']} of {rules['tp'] + rules['fn']} important emails")
     pos = d["models"]["lora"]["tp"] + d["models"]["lora"]["fn"]
     lines += ["", f"Majority class (always 'skip'): {f3((n - pos) / n)}", ""]
     right = {k: m["tp"] + m["tn"] for k, m in d["models"].items()}
@@ -87,7 +93,7 @@ def email_section() -> tuple[list[str], list[str], list[str]]:
                      f"accuracy difference {diff * 100:+.1f} points (95% CI {lo * 100:+.1f} to {hi * 100:+.1f})")
         must.append(f"| {b01} | {b10} | {diff * 100:+.1f} points ({lo * 100:+.1f} to {hi * 100:+.1f}) |")
         if other == "tfidf":
-            must.append(f"{diff * 100:+.1f} points (95% CI {lo * 100:.1f} to {hi * 100:+.1f}")
+            must.append(f"{diff * 100:+.1f} points (95% CI {lo * 100:+.1f} to {hi * 100:+.1f}")
             must.append(f"p = {p:.2f}")
     return lines, problems, must
 
@@ -117,7 +123,13 @@ def model_section() -> tuple[list[str], list[str]]:
                          f"{usd(v['cost_per_pass'])}")
         lines.append(f"| {names[g].split('/')[-1]} | " + " | ".join(cells) + " |")
     must = [ln for ln in lines if ln.startswith("| ") and not ln.startswith(("| Model", "| Grader"))]
-    lines += ["", f"Recorded spend across result files: ${rollup.recorded_spend(str(RESULTS)):.2f}"]
+    per_level = json.loads((RESULTS / "e08b-effort-ladder.json").read_text(encoding="utf-8"))
+    per_level = per_level["pass_counts_out_of_12_runs_per_level"]
+    must.append(", ".join(f"{rollup._short(k)} " + "/".join(str(v[lv]) for lv in rollup.LEVELS)
+                          for k, v in per_level.items()))
+    spend = f"${rollup.recorded_spend(str(RESULTS)):.2f}"
+    must.append(f"Recorded spend across all result files is {spend}")
+    lines += ["", f"Recorded spend across result files: {spend}"]
     return lines, must
 
 

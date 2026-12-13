@@ -87,7 +87,7 @@ def test_no_banned_strings():
     bad = []
     for p in files():
         hits = banned_hits(text(p) + "\n" + str(p.relative_to(ROOT)))
-        if p.name in allowed:
+        if p.relative_to(ROOT).as_posix() in allowed:  # top-level files only, not results/README.md
             hits -= {AUTHOR_NAME}
         if hits:
             bad.append((str(p.relative_to(ROOT)), sorted(hits)))
