@@ -20,10 +20,10 @@ Two questions about models used in the author's own assistant setup, tested on r
 
 ```bash
 uv sync                       # creates .venv from uv.lock
-uv run python reproduce.py    # recomputes every number above, redraws both figures, runs a fixture demo
+uv run python reproduce.py    # recomputes the result tables from results/, redraws both figures, runs a fixture demo
 ```
 
-No API key and no model downloads; it finishes in seconds. `uv run python reproduce.py --check` fails if any number in this README, any figure or any result file disagrees with the others; CI runs it on Linux (Python 3.11 to 3.13) and Windows. Without uv: `python -m pip install -e . --group dev` (pip 25.1 or newer), then `python reproduce.py`.
+No API key and no model downloads; it finishes in seconds. `uv run python reproduce.py --check` fails if the tables and headline numbers in this README, the figures and the result files disagree; CI runs it on Linux (Python 3.11 to 3.13) and Windows. Without uv: `python -m pip install -e . --group dev` (pip 25.1 or newer), then `python reproduce.py`.
 
 **Status: complete.** The study is finished as recorded. One row is stale: the zero-shot model was scored with an earlier method (note 2 below). Rerunning it with the fixed scoring is the one remaining step, and it needs the private email data.
 
@@ -117,7 +117,7 @@ Every result file, and what the model names refer to, is described in [`results/
 
 | Path | What it is |
 |---|---|
-| `reproduce.py` | Recomputes every README number from `results/`, redraws `docs/`, runs the fixture demo; `--check` for CI. |
+| `reproduce.py` | Recomputes the README tables from `results/`, redraws `docs/`, runs the fixture demo; `--check` for CI. |
 | `email_triage/` | The email study: Gmail export (`pull.py`), dataset preparation and time split (`prepare.py`), TF-IDF baseline (`baseline.py`), LoRA and zero-shot (`triage_binary.py`), metrics, bootstrap, McNemar and paired difference (`metrics.py`), results assembly and chart. |
 | `modellab/` | Cost per pass and grader/candidate family checks (`scoring.py`), the README tables (`rollup.py`), the grader chart. |
 | `results/` | Committed result records; see [`results/README.md`](results/README.md). |
