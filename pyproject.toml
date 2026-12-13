@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,7 +7,8 @@ name = "model-lab"
 version = "1.1.0"
 description = "Email-triage study (LoRA fine-tune vs TF-IDF vs rules vs zero-shot) and cost-per-passed-task LLM comparisons with a grader-sensitivity check"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []  # the scoring, metrics and chart code is pure stdlib
 
 [dependency-groups]
