@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="384" viewBox="0 0 680 384" font-family="sans-serif" font-size="12" fill="#191919">
+<rect width="680" height="384" fill="white"/>
+<text x="20" y="22" font-size="15" font-weight="bold">Passes out of 36 on the same effort-ladder answers, by LLM grader</text>
+<text x="20" y="41" fill="#444444">Each row is one grader scoring the same answers (6 tasks x 3 effort levels x 2 runs per model).</text>
+<circle cx="26.0" cy="60.0" r="5.5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<text x="36" y="64">kimi-k2.6</text>
+<rect x="121.0" y="55.0" width="10" height="10" fill="#f47230" stroke="white" stroke-width="1.5"/>
+<text x="136" y="64">deepseek-v4.1-flash</text>
+<polygon points="296.0,53.5 302.5,60.0 296.0,66.5 289.5,60.0" fill="#00b894" stroke="white" stroke-width="1.5"/>
+<text x="306" y="64">glm-5.3-flash</text>
+<circle cx="431.0" cy="60.0" r="5.5" fill="white" stroke="#444444" stroke-width="2"/>
+<text x="441" y="64">grader from the same family</text>
+<line x1="150.0" x2="150.0" y1="84" y2="322" stroke="#dddddd"/>
+<text x="150.0" y="338" text-anchor="middle">0</text>
+<line x1="252.5" x2="252.5" y1="84" y2="322" stroke="#dddddd"/>
+<text x="252.5" y="338" text-anchor="middle">9</text>
+<line x1="355.0" x2="355.0" y1="84" y2="322" stroke="#dddddd"/>
+<text x="355.0" y="338" text-anchor="middle">18</text>
+<line x1="457.5" x2="457.5" y1="84" y2="322" stroke="#dddddd"/>
+<text x="457.5" y="338" text-anchor="middle">27</text>
+<line x1="560.0" x2="560.0" y1="84" y2="322" stroke="#dddddd"/>
+<text x="560.0" y="338" text-anchor="middle">36</text>
+<text x="355.0" y="356" text-anchor="middle">Runs passed (out of 36)</text>
+<text x="138" y="115.0" text-anchor="end">gpt-6-luna</text>
+<circle cx="343.6" cy="100.0" r="5.5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<text x="352.6" y="104.0" font-size="10">17</text>
+<rect x="304.4" y="106.0" width="10" height="10" fill="#f47230" stroke="white" stroke-width="1.5"/>
+<text x="318.4" y="115.0" font-size="10">14</text>
+<polygon points="343.6,115.5 350.1,122.0 343.6,128.5 337.1,122.0" fill="#00b894" stroke="white" stroke-width="1.5"/>
+<text x="352.6" y="126.0" font-size="10">17</text>
+<text x="138" y="161.0" text-anchor="end">gemini-3.7-flash</text>
+<circle cx="548.6" cy="146.0" r="5.5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<text x="557.6" y="150.0" font-size="10">35</text>
+<rect x="270.3" y="152.0" width="10" height="10" fill="#f47230" stroke="white" stroke-width="1.5"/>
+<text x="284.3" y="161.0" font-size="10">11</text>
+<polygon points="332.2,161.5 338.7,168.0 332.2,174.5 325.7,168.0" fill="#00b894" stroke="white" stroke-width="1.5"/>
+<text x="341.2" y="172.0" font-size="10">16</text>
+<text x="138" y="207.0" text-anchor="end">deepseek-v4-pro</text>
+<circle cx="480.3" cy="192.0" r="5.5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<text x="489.3" y="196.0" font-size="10">29</text>
+<rect x="475.3" y="198.0" width="10" height="10" fill="white" stroke="#f47230" stroke-width="2"/>
+<text x="489.3" y="207.0" font-size="10">29</text>
+<polygon points="446.1,207.5 452.6,214.0 446.1,220.5 439.6,214.0" fill="#00b894" stroke="white" stroke-width="1.5"/>
+<text x="455.1" y="218.0" font-size="10">26</text>
+<text x="138" y="253.0" text-anchor="end">claude-sonnet-5.5</text>
+<circle cx="355.0" cy="238.0" r="5.5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<text x="364.0" y="242.0" font-size="10">18</text>
+<rect x="509.4" y="244.0" width="10" height="10" fill="#f47230" stroke="white" stroke-width="1.5"/>
+<text x="523.4" y="253.0" font-size="10">32</text>
+<text x="568" y="264.0" fill="#444444" font-size="11">glm not graded</text>
+<text x="138" y="299.0" text-anchor="end">step-5-preview</text>
+<circle cx="537.2" cy="284.0" r="5.5" fill="#257de0" stroke="white" stroke-width="1.5"/>
+<text x="546.2" y="288.0" font-size="10">34</text>
+<rect x="543.6" y="290.0" width="10" height="10" fill="#f47230" stroke="white" stroke-width="1.5"/>
+<text x="557.6" y="299.0" font-size="10">35</text>
+<text x="568" y="310.0" fill="#444444" font-size="11">glm not graded</text>
+<text x="20" y="376" fill="#444444" font-size="11">Source: results/grader-robustness.json (python -m modellab.rollup prints the same numbers). LLM graders only; no human labels.</text>
+</svg>

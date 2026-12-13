@@ -92,6 +92,17 @@ def test_rollup_by_grader():
         assert max(cpp, key=cpp.get) == "kimi", gr
 
 
+def test_grader_chart_matches_committed_svg():
+    from pathlib import Path
+
+    from modellab.chart import render
+
+    root = Path(__file__).parent.parent
+    svg = render(str(root / "results"))
+    assert svg.count("<circle") == 5 + 2 and "glm not graded" in svg  # 5 kimi dots + 2 legend markers
+    assert svg + "\n" == (root / "docs/grader-passes.svg").read_text(encoding="utf-8")
+
+
 def test_rollup_cli_prints_table(capsys):
     from pathlib import Path
 

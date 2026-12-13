@@ -192,8 +192,17 @@ def test_chart_renders_svg():
     d = json.loads((ROOT / "results/email-triage/lora-triage.json").read_text())
     svg = render(d)
     assert svg.startswith("<svg") and "LoRA 0.5B" in svg and "TF-IDF" in svg
+    assert "old scoring" in svg  # the committed zero-shot row predates the fixed scoring and says so
     # the committed chart is exactly what render() produces from the committed results
-    assert svg + "\n" == (ROOT / "docs/email-triage.svg").read_text()
+    assert svg + "\n" == (ROOT / "docs/email-triage.svg").read_text(encoding="utf-8")
+
+
+def test_chart_majority_rate():
+    from email_triage.chart import majority_rate
+
+    d = json.loads((ROOT / "results/email-triage/lora-triage.json").read_text())
+    rate, cls = majority_rate(d)
+    assert cls == "skip" and rate == pytest.approx(79 / 150)
 
 
 def test_best_threshold_maximizes_train_accuracy():
