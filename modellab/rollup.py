@@ -4,8 +4,9 @@ Usage: python -m modellab.rollup [RESULTS_DIR]   (default: results)
 
 Reads e08b-effort-ladder.json, e08b-three-graders.json and grader-robustness.json and prints, per model:
 pass counts and cost per passed task under the single grader and under the majority of three graders,
-the grader spread on the graders that scored every cell, and which cells break cross-family grading
-(checked with scoring.grader_conflicts). Cost is candidate spend only; grader spend is reported separately.
+the grader spread on the graders that scored every cell, passes and cost per pass under each of the five
+graders, and which cells break cross-family grading (checked with scoring.grader_conflicts).
+Cost is candidate spend only; grader spend is reported separately.
 """
 from __future__ import annotations
 
@@ -75,6 +76,34 @@ def grader_spread(results_dir: str) -> dict[str, dict]:
             for m, s in out.items()}
 
 
+def by_grader(results_dir: str) -> dict[str, dict[str, dict]]:
+    """Per grader, per model: passes out of 36 on the effort ladder and cost per pass at that grader's count.
+
+    Models a grader did not score are left out (sonnet and step5 did not grade glm). `same_family` marks a
+    grader scoring its own vendor's model (v4pro on deepseek).
+    """
+    d = _load(results_dir, "grader-robustness.json")
+    ladder = _load(results_dir, "e08b-effort-ladder.json")
+    ids = {_short(m.split("/")[-1]): m for m in ladder["models"]}
+    cost = {_short(k): v["usd"] for k, v in ladder["cost"].items() if k.endswith("_candidate")}
+    out: dict[str, dict[str, dict]] = {}
+    for g, gid in d["graders"].items():
+        for r in d["rows"]:
+            if r[g] is None:
+                continue
+            m = _short(r["cell"])
+            s = out.setdefault(g, {}).setdefault(m, {"passed": 0, "cells": 0})
+            s["passed"] += r[g]
+            s["cells"] += 1
+        for m, s in out.get(g, {}).items():
+            if s.pop("cells") != len(LEVELS):
+                raise ValueError(f"grader {g} scored only some of {m}'s effort levels")
+            s["runs"] = 12 * len(LEVELS)
+            s["cost_per_pass"] = cost_per_pass(cost[m], s["passed"])
+            s["same_family"] = bool(grader_conflicts(gid, [ids[m]]))
+    return out
+
+
 def contaminated_cells(results_dir: str) -> list[tuple[str, str, str]]:
     """(file, grader, cell) for every graded cell whose grader shares a family with the candidate."""
     ids = {_short(m.split("/")[-1]): m for m in _load(results_dir, "e08b-effort-ladder.json")["models"]}
@@ -112,11 +141,24 @@ def main(results_dir: str = "results") -> dict:
         lo, hi = spread[m]["spread_common"]
         print(f"| {v['model']} | {v['passed_luna']}/{v['runs']} | {_usd(v['cost_per_pass_luna'])} | "
               f"{v['passed_majority']}/{v['runs']}{flag} | {_usd(v['cost_per_pass_majority'])} | {lo}-{hi} |")
+    graders = by_grader(results_dir)
+    print("\nPasses out of 36 and cost per pass, by grader (same answers; * = grader shares the model's family):\n")
+    print("| Grader | " + " | ".join(ladder) + " |")
+    print("|---" * (len(ladder) + 1) + "|")
+    for g, per in graders.items():
+        cells = []
+        for m in ladder:
+            if m not in per:
+                cells.append("not graded")
+                continue
+            v = per[m]
+            cells.append(f"{v['passed']}/{v['runs']}{'*' if v['same_family'] else ''} ({_usd(v['cost_per_pass'])})")
+        print(f"| {g} | " + " | ".join(cells) + " |")
     print("\nCross-family violations:")
     for f, g, c in contaminated_cells(results_dir):
         print(f"- {f}: grader {g} on {c}")
     print(f"\nRecorded spend across result files: ${recorded_spend(results_dir):.2f}")
-    return {"ladder": ladder, "spread": spread}
+    return {"ladder": ladder, "spread": spread, "by_grader": graders}
 
 
 if __name__ == "__main__":
