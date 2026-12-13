@@ -50,7 +50,7 @@ def files():
 
 def text(p):
     try:
-        return p.read_text()
+        return p.read_text(encoding="utf-8")  # explicit: Windows defaults to cp1252 and would skip some files
     except UnicodeDecodeError:
         return ""
 
@@ -84,7 +84,7 @@ def test_no_banned_strings():
 
 
 def test_readme_only_mentions_author_in_badge_urls():
-    for line in (ROOT / "README.md").read_text().lower().splitlines():
+    for line in (ROOT / "README.md").read_text(encoding="utf-8").lower().splitlines():
         if AUTHOR_NAME in banned_hits(line, {5: {AUTHOR_NAME}}, set()):
             assert "github.com/aidan" in line, line
 

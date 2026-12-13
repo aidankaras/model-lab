@@ -1,5 +1,14 @@
 version: 2
 updates:
+  # pyproject.toml dev group + uv.lock (what CI installs)
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      dev-deps:
+        patterns: ["*"]
+  # requirements-train.txt and requirements-pull.txt (optional, for re-running the email study)
   - package-ecosystem: "pip"
     directory: "/"
     schedule:

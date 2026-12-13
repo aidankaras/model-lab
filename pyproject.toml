@@ -4,10 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "model-lab"
-version = "1.0.0"
-description = "Cost-per-passed-task model evaluation with cross-family graders, plus a small email-triage LoRA study"
+version = "1.1.0"
+description = "Email-triage study (LoRA fine-tune vs TF-IDF vs rules vs zero-shot) and cost-per-passed-task LLM comparisons with a grader-sensitivity check"
 requires-python = ">=3.11"
 license = { text = "MIT" }
+dependencies = []  # the scoring, metrics and chart code is pure stdlib
+
+[dependency-groups]
+# Locked in uv.lock; `uv sync` installs these. The TF-IDF baseline test needs scikit-learn.
+# The training stack (torch, transformers, peft) is in requirements-train.txt and is not needed to reproduce.
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.6",
+    "pre-commit==4.7.0",
+    "scikit-learn==1.9.1",
+    "scipy==1.18.1; python_version >= '3.12'",
+    "scipy==1.17.1; python_version < '3.12'",
+]
 
 [tool.setuptools]
 packages = ["modellab", "email_triage"]
@@ -15,8 +28,6 @@ packages = ["modellab", "email_triage"]
 [tool.ruff]
 line-length = 120
 target-version = "py311"
-# vendored third-party tooling is not linted as project code
-force-exclude = true
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]

@@ -19,7 +19,7 @@ LEVELS = ("low", "medium", "high")
 
 
 def _load(results_dir: str, name: str) -> dict:
-    with open(os.path.join(results_dir, name)) as f:
+    with open(os.path.join(results_dir, name), encoding="utf-8") as f:
         return json.load(f)
 
 
