@@ -23,6 +23,13 @@ Experiment IDs: `e` = model-comparison experiment, `t` = tooling test. Letters a
 | `t01-playwright-vs-harness.json` | Raw Playwright vs an existing CDP browser harness on scripted browsing tasks. |
 | `t02-bot-wall.json` | Follow-up to t01: can either tool get past a Cloudflare bot wall with default settings? (No.) |
 
+## Corrections to free-text findings
+
+The numbers in these files are as recorded. Two free-text `finding` fields say more than their numbers support; the files are kept byte for byte and the main README states the corrected reading:
+
+- `grader-robustness.json` says kimi's lead "exists only under the lenient graders (gemini, step-5, v4pro)". Its own rows show kimi with fewer passes than deepseek under step-5 (34 vs 35 of 36), tied for most under luna, the strictest grader (17, with glm), and tied under v4pro (29, with deepseek). The per-grader table from `python -m modellab.rollup` replaces that sentence.
+- `e06b-scenario-routing.json` says "the ceiling here is label quality, not model quality". The data show that 19 of 27 misses fall on five items labeled "none"; they do not show whether the labels or the models are wrong there.
+
 ## Model names
 
 Names are the provider IDs used through an OpenAI-compatible router at the time of the runs: `kimi-k2.6` (Moonshot), `deepseek-v4.1-flash` / `deepseek-v4-flash` (DeepSeek), `glm-5.3-flash` (Zhipu), `gpt-6-luna` (OpenAI small tier). Prices change; the cost figures are as recorded, not current.

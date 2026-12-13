@@ -1,22 +1,65 @@
 name: CI
 on:
   push:
+    branches: [main]
   pull_request:
   schedule:
     - cron: "40 13 * * 1"   # weekly: catch dependency drift
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.10"
+
 jobs:
   test:
-    runs-on: ubuntu-latest
+    name: test (${{ matrix.os }}, py${{ matrix.python-version }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
+      fail-fast: false
       matrix:
-        python-version: ["3.11", "3.12"]
+        os: [ubuntu-latest]
+        python-version: ["3.11", "3.12", "3.13"]
+        include:
+          - os: windows-latest
+            python-version: "3.12"
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - run: pip install -r requirements-dev.txt
-      - run: ruff check .
-      - run: pre-commit run --all-files --show-diff-on-failure
-      - run: python -m pytest -q   # offline; no network, no model downloads
+      - run: python -m pip install uv==${{ env.UV_VERSION }}
+      # Installs exactly what uv.lock records; fails if the lockfile is out of date with pyproject.toml.
+      - run: uv sync --locked --python ${{ matrix.python-version }}
+      - run: uv run --locked ruff check .
+      - run: uv run --locked python -m pytest   # offline: no network, no model downloads, no API keys
+      # Recomputes every headline number from results/, regenerates both figures and the fixture demo,
+      # and exits non-zero if anything differs from what is committed.
+      - run: uv run --locked python reproduce.py --check
+
+  hooks-and-deps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install uv==${{ env.UV_VERSION }}
+      - run: uv sync --locked
+      - run: uv run --locked pre-commit run --all-files --show-diff-on-failure
+      # The training stack is not installed in CI (torch is large); this checks that its exact pins still
+      # resolve together for every supported Python and platform.
+      - run: uv pip compile requirements-train.txt --universal -p 3.11 -o /dev/null
+      - run: uv pip compile requirements-pull.txt --universal -p 3.11 -o /dev/null
