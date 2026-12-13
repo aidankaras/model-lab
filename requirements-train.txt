@@ -1,4 +1,3 @@
--r requirements.txt
 # Exact pins so the email study can be re-run against a known stack. These resolve together for
 # Python >= 3.11 on Linux, macOS and Windows; CI checks this with
 # `uv pip compile requirements-train.txt --universal -p 3.11` (a resolve, not an install).
