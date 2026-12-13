@@ -5,6 +5,7 @@ the names it protects. To add a term: python -c "import hashlib;print(hashlib.sh
 """
 import hashlib
 import re
+import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
@@ -42,9 +43,19 @@ def banned_hits(text: str, substrings=BANNED_SUBSTRINGS, words=BANNED_WORDS) -> 
 
 
 def files():
-    for p in ROOT.rglob("*"):
-        rel = p.relative_to(ROOT).parts
-        if p.is_file() and not (set(rel) & SKIP_DIRS) and p.resolve() != SELF:
+    """Every file that is or could be committed: tracked plus untracked-but-not-ignored.
+
+    Asks git so that local environments and scratch folders covered by .gitignore are skipped; falls back to
+    walking the tree (minus SKIP_DIRS) when git is not available, e.g. in a source archive.
+    """
+    try:
+        out = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=ROOT,
+                             capture_output=True, check=True).stdout.decode("utf-8")
+        paths = [ROOT / rel for rel in out.split("\0") if rel]
+    except (OSError, subprocess.CalledProcessError):
+        paths = [p for p in ROOT.rglob("*") if not (set(p.relative_to(ROOT).parts) & SKIP_DIRS)]
+    for p in paths:
+        if p.is_file() and p.resolve() != SELF:
             yield p
 
 
