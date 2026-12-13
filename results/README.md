@@ -2,7 +2,7 @@
 
 Recorded outputs of each experiment. Raw transcripts and task prompts are not included (they contain private data), so these are the scored summaries.
 
-Each experiment file has the same top-level shape where it applies: `experiment`, `question`, `setup`, the recorded numbers, `finding`, `limitations` and `cost_usd_recorded` (the sum of the costs recorded in that file; some grader passes were not costed). `python -m modellab.rollup` recomputes the README's model-comparison numbers from these files.
+Each experiment file has the same top-level shape where it applies: `experiment`, `question`, `setup`, the recorded numbers, `finding`, `limitations` and `cost_usd_recorded` (the sum of the costs recorded in that file; some grader passes were not costed). `python -m modellab.rollup` builds the README's model-comparison tables from these files: it sums the stored per-cell pass counts and computes cost per pass and grader spread.
 
 Experiment IDs: `e` = model-comparison experiment, `t` = tooling test. Letters after the number are follow-ups to the same question.
 

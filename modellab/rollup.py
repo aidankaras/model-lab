@@ -1,4 +1,7 @@
-"""Recompute the README's model-comparison numbers from the committed result JSONs.
+"""Build the README's model-comparison tables from the committed result JSONs.
+
+Totals, cost per pass, spread and family conflicts are computed here; each grader's pass count per 12-run
+cell (including the majority-of-3 count) is read as stored.
 
 Usage: python -m modellab.rollup [RESULTS_DIR]   (default: results)
 

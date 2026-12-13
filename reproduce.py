@@ -1,6 +1,12 @@
-"""Recompute every headline number in the README from the committed files. Offline, a few seconds, no API keys.
+"""Check every headline number in the README against the committed result files, and recompute those that can
+be derived from them. Offline, a few seconds, no API keys.
 
 Usage: python reproduce.py [--check]
+
+Recomputed: accuracy, precision, recall and F1 (from the confusion counts), the paired accuracy differences,
+pass totals, cost per pass, grader spread and recorded spend. Read as stored and only checked as text in the
+README: bootstrap intervals, McNemar p-values, latencies, training times and per-cell pass counts (including
+the majority-of-3 counts).
 
 1. Email triage: recomputes accuracy, precision, recall and F1 from the confusion counts in
    results/email-triage/lora-triage.json and prints them with the stored intervals and McNemar p-values.
@@ -13,7 +19,8 @@ Usage: python reproduce.py [--check]
    (tests/fixtures; needs scikit-learn from the dev group).
 
 With --check it exits non-zero if a recomputed number disagrees with the results file, a figure differs
-from the committed one, or a headline line is missing from README.md. CI runs it that way.
+from the committed one, or a headline line is missing from README.md. The README check is a substring match:
+it catches a missing number, not a contradicting stale number elsewhere in the text. CI runs it that way.
 """
 from __future__ import annotations
 
@@ -123,8 +130,13 @@ def model_section() -> tuple[list[str], list[str]]:
                          f"{usd(v['cost_per_pass'])}")
         lines.append(f"| {names[g].split('/')[-1]} | " + " | ".join(cells) + " |")
     must = [ln for ln in lines if ln.startswith("| ") and not ln.startswith(("| Model", "| Grader"))]
-    per_level = json.loads((RESULTS / "e08b-effort-ladder.json").read_text(encoding="utf-8"))
-    per_level = per_level["pass_counts_out_of_12_runs_per_level"]
+    ladder_file = json.loads((RESULTS / "e08b-effort-ladder.json").read_text(encoding="utf-8"))
+    kimi_out = ladder_file["mean_output_tokens_per_run"]["kimi-k2.6"]
+    must.append(f"kimi, mean output tokens fell from {kimi_out['low']:,} at low to {kimi_out['high']:,} at high")
+    knob = json.loads((RESULTS / "e08a-reasoning-knob.json").read_text(encoding="utf-8"))["output_tokens_by_level"]
+    must.append(f"Mean output rose from {round(sum(knob['low']) / 2)} tokens at low to {round(sum(knob['high']) / 2)} "
+                f"at high; the two medium runs were {knob['medium'][0]} and {knob['medium'][1]}")
+    per_level = ladder_file["pass_counts_out_of_12_runs_per_level"]
     must.append(", ".join(f"{rollup._short(k)} " + "/".join(str(v[lv]) for lv in rollup.LEVELS)
                           for k, v in per_level.items()))
     spend = f"${rollup.recorded_spend(str(RESULTS)):.2f}"
@@ -169,7 +181,7 @@ def main(argv: list[str]) -> int:
     for p in problems:
         print("PROBLEM:", p)
     if not problems:
-        print("\nAll numbers recomputed from the committed files.")
+        print("\nAll README numbers match the committed files.")
     return 1 if (check and problems) else 0
 
 

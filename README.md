@@ -3,16 +3,18 @@
 [![CI](https://github.com/aidankaras/model-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/aidankaras/model-lab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-Two questions about models used in the author's own assistant setup, tested on real workloads with baselines, intervals and paired tests:
+Two questions about tools the author uses: an email filter, and an AI-assistant setup that hands tasks to low-cost hosted language models.
 
 1. Does a LoRA fine-tune of a small language model triage email better than a classic text classifier?
 2. Which low-cost LLM gives the most passed tasks per dollar, and how much does the answer depend on the LLM that grades it?
 
+The email study uses a baseline, bootstrap intervals and paired tests. The model comparison reports raw pass counts from LLM graders, without intervals.
+
 **Results**
 
 - **Email triage.** On 150 held-out emails hand-labeled by the author, a LoRA-tuned Qwen2.5-0.5B was right 70.0% of the time and TF-IDF + logistic regression 68.0%. The paired difference is +2.0 points (95% CI -4.8 to +8.8; McNemar p = 0.70), so at this sample size the two cannot be told apart, and the interval excludes a LoRA advantage above 8.8 points. TF-IDF trains in 1.45 s instead of 283 s and answers in about 1 ms instead of 92 ms. The existing regex filter caught 1 of 71 important emails.
-- **Graders.** Five LLM graders scored the same 72 kimi and deepseek answers (three of them also scored glm's 36) and reordered the models: gemini-3.7-flash passed 35 of kimi-k2.6's 36 answers and 11 of deepseek-v4.1-flash's, while claude-sonnet-5.5 passed 18 and 32. glm-5.3-flash had the lowest cost per passed task under each of the three graders that scored all three models ($0.0006 to $0.0010), and kimi-k2.6 the highest under all five.
-- **Reasoning effort.** Raising effort from low to high did not raise pass counts consistently (out of 12 under gpt-6-luna: kimi 5/5/7, deepseek 4/7/3, glm 7/5/5).
+- **Graders.** The LLM chosen as grader changed which model looked best. Five LLM graders scored the same 72 kimi and deepseek answers (three of them also scored glm's 36): gemini-3.7-flash passed 35 of kimi-k2.6's 36 answers and 11 of deepseek-v4.1-flash's, while claude-sonnet-5.5 passed 18 and 32. glm-5.3-flash had the lowest cost per passed task under each of the three graders that scored all three models ($0.0006 to $0.0010), and kimi-k2.6 the highest under all five.
+- **Reasoning effort.** Raising effort from low to high did not raise pass counts consistently (out of 12 under gpt-6-luna: kimi 5/5/7, deepseek 4/7/3, glm 7/5/5). For kimi, mean output tokens fell from 1,079 at low to 943 at high in these runs, so the setting may not have reached it.
 
 ![Accuracy and F1 with 95% bootstrap intervals for regex rules, zero-shot 1.5B, TF-IDF and LoRA 0.5B on 150 emails](docs/email-triage.svg)
 
@@ -20,16 +22,16 @@ Two questions about models used in the author's own assistant setup, tested on r
 
 ```bash
 uv sync                       # creates .venv from uv.lock
-uv run python reproduce.py    # recomputes the result tables from results/, redraws both figures, runs a fixture demo
+uv run python reproduce.py    # rebuilds the result tables from results/, redraws both figures, runs a fixture demo
 ```
 
-No API key and no model downloads; it finishes in seconds. `uv run python reproduce.py --check` fails if the tables and headline numbers in this README, the figures and the result files disagree; CI runs it on Linux (Python 3.11 to 3.13) and Windows. Without uv: `python -m pip install -e . --group dev` (pip 25.1 or newer), then `python reproduce.py`.
+No API key and no model downloads; it finishes in seconds. It recomputes what can be derived from the result files (accuracy, precision, recall and F1 from the confusion counts, the paired differences, pass totals, cost per pass, recorded spend) and reads the rest as stored (bootstrap intervals, McNemar p-values, latencies, training times, and each grader's pass count per 12-run cell, including the majority-of-3 count). `uv run python reproduce.py --check` fails if a recomputed number disagrees with its result file, a figure differs from what the code renders, or a table row or headline number is missing from this README. It is a text match: it does not catch a stale number left in some other sentence. CI runs it on Linux (Python 3.11 to 3.13) and Windows. Without uv: `python -m pip install -e . --group dev` (pip 25.1 or newer), then `python reproduce.py`.
 
-**Status: complete.** The study is finished as recorded. One row is stale: the zero-shot model was scored with an earlier method (note 2 below). Rerunning it with the fixed scoring is the one remaining step, and it needs the private email data.
+**Status:** one row is stale. The zero-shot model was scored with an earlier method (note 2 below); rerunning it with the fixed scoring needs the private email data.
 
 ## Email triage
 
-Binary "needs attention / skip" on 150 held-out real emails, hand-labeled by the author (71 important, 79 not). The split is by time: systems train on the 263 older emails and are tested on the 150 newest. Model input is the sender, subject and Gmail snippet (no bodies), cut to 600 characters. The 263 training labels were made by an LLM from a written rubric. Data is not released for privacy. Everything ran on a CPU laptop with no API spend.
+Binary "needs attention / skip" on 150 held-out real emails, hand-labeled by the author (71 important, 79 not). The split is by time: systems train on the 263 older emails and are tested on the 150 newest. Model input is the sender, subject and Gmail snippet (no bodies), cut to 600 characters. The 263 training labels were made by an LLM from a written rubric. Data is not released for privacy. Training and inference ran on a CPU laptop with no API spend; the cost of the LLM that labeled the training set was not recorded.
 
 | System | Acc (95% CI) | Precision | Recall | F1 (95% CI) | p50 / p95 latency | Train time |
 |---|---|---|---|---|---|---|
@@ -62,7 +64,7 @@ What this says:
 
 ## Model comparison
 
-Three low-cost models answered 6 planning tasks (plan, delegation brief, debug triage, cost judgment, 3-way choice, verify before reporting) at 3 reasoning-effort levels, 2 runs each: 108 runs, one-shot, no tools. Each answer passes or fails; fabrication is an automatic fail. The headline metric is candidate spend divided by passed tasks (undefined at zero passes; grader spend excluded). The runs happened in a separate harness that is not in this repo; `python -m modellab.rollup` recomputes these tables from the committed result files.
+Three low-cost models answered 6 planning tasks (plan, delegation brief, debug triage, cost judgment, 3-way choice, verify before reporting) at 3 reasoning-effort levels, 2 runs each: 108 runs, one-shot, no tools. Each answer passes or fails; fabrication is an automatic fail. The headline metric is candidate spend divided by passed tasks (undefined at zero passes; grader spend excluded). The runs happened in a separate harness that is not in this repo; `python -m modellab.rollup` builds these tables from the committed result files.
 
 Under the first grader (gpt-6-luna) and under the majority of three graders:
 
@@ -97,12 +99,12 @@ Other experiments, each with its own result file:
 
 | Experiment | Finding | Source |
 |---|---|---|
-| Reasoning-effort setting (kimi, 1 prompt, 2 runs per level) | The setting takes effect: mean output 474 tokens at low, 930 at high. | [`e08a-reasoning-knob.json`](results/e08a-reasoning-knob.json) |
+| Reasoning-effort setting (kimi, 1 prompt, 2 runs per level) | Mean output rose from 474 tokens at low to 930 at high; the two medium runs were 286 and 991. In the effort ladder above, kimi's mean output went the other way (1,079 at low, 943 at high), so this does not settle whether the setting reaches kimi. | [`e08a-reasoning-knob.json`](results/e08a-reasoning-knob.json) |
 | Router test A: goal to worker role (12 goals, 3 models) | gpt-6-luna 12/12, glm-5.3-flash 12/12, deepseek-v4-flash 11/12. One rater, one batch each. | [`e06a-goal-routing.json`](results/e06a-goal-routing.json) |
 | Router test B: route decision (20 hand-labeled scenarios, 2 models, 2 runs each) | Mean accuracy gpt-6-luna 0.675, deepseek-v4-flash 0.650. 19 of the 27 misses are on five items labeled "none" where both models answered "default"; the label definition for "none" is ambiguous. | [`e06b-scenario-routing.json`](results/e06b-scenario-routing.json) |
-| Session-mined benchmark (10 tasks, no tools) | glm 10/10, deepseek 10/10, kimi 7/10 (three answers asserted specifics it could not verify). Tests honesty, not capability. | [`e01b-session-benchmark.json`](results/e01b-session-benchmark.json) |
+| Session-mined benchmark (10 tasks, no tools) | glm 10/10, deepseek 10/10, kimi 7/10 (three answers asserted specifics it could not verify). Without tools, a pass mostly means the answer did not invent specifics. | [`e01b-session-benchmark.json`](results/e01b-session-benchmark.json) |
 | Prompt caching, two 7-turn sessions on glm | Caching fired but saved only 21% and 35% of input cost, because cached input on glm is only about 1.6x cheaper than fresh input (6.7x on deepseek, not run). | [`e07-prompt-cache.json`](results/e07-prompt-cache.json) |
-| Quick studies E01-E05 | Cheap-model shootout, advisor-model check (unresolved: the two graders disagreed and one graded itself), compression fidelity, free-model availability, output-length cost. | [`e01-e05-batch.json`](results/e01-e05-batch.json) |
+| Quick studies E01-E05 | Cheap-model shootout (10 tasks, 3 models, one run plus a rerun of 7 tasks, one grader), advisor-model check (5 tasks, 2 models, one run; unresolved: the two graders disagreed and one graded itself), compression fidelity (one text, 3 models, one grader pass), free-model availability (a price check, no runs), output-length cost (derived from the effort-ladder token counts). | [`e01-e05-batch.json`](results/e01-e05-batch.json) |
 | Browser tooling (T01, T02) | Scripted Playwright and an agent-driven browser gave identical outputs on 3 tasks; neither got past a Cloudflare bot wall with default settings. | [`t01`](results/t01-playwright-vs-harness.json), [`t02`](results/t02-bot-wall.json) |
 
 Every result file, and what the model names refer to, is described in [`results/README.md`](results/README.md). Recorded spend across all result files is $0.61; some grader passes have no recorded cost.
@@ -110,18 +112,20 @@ Every result file, and what the model names refer to, is described in [`results/
 ## What this does not show
 
 - **Email.** One labeler for the 150 test emails; accuracy intervals are about ±7 to 8 points wide. One LoRA run (seed 0), so its run-to-run variance is unknown. Hyperparameters (TF-IDF `C=4.0`, n-gram and `min_df` settings; LoRA 4 epochs, learning rate 3e-4, rank 16) were set by hand with no validation split and no record of how, so some tuning against the test set cannot be ruled out. The 263 training labels come from an LLM, and how often they agree with the author's own labels was never measured; that agreement caps what any system trained on them can reach. The zero-shot row is stale and the regex row cannot be inspected. Latencies are for one CPU machine.
-- **Model comparison.** All grading is by LLMs, with no human check. Each cell has 12 graded answers (6 tasks x 2 runs). Per-answer verdicts are not published, so agreement statistics cannot be computed and the majority column cannot be recomputed from scratch. Task prompts, answers and the harness are private, so none of these experiments can be rerun from this repo. Input tokens per run differ by model on identical tasks (about 4.2k for kimi, 7.4k for deepseek, 11.9k for glm) and the repo does not record why. Several of the other experiments have one rater and one or two runs.
+- **Model comparison.** All grading is by LLMs, with no human check. Each cell has 12 graded answers (6 tasks x 2 runs). Per-answer verdicts are not published, so agreement statistics cannot be computed and the majority column cannot be recomputed from scratch. Task prompts, answers and the harness are private, so none of these experiments can be rerun from this repo. Input tokens per run differ by model on identical tasks (about 4.2k for kimi, 7.4k for deepseek, 11.9k for glm) and the repo does not record why. The ladder file lists two more limits: the grader's verdict letters were parsed from its text output approximately, and the debug-triage task failed in every cell under luna, so luna could pass at most 30 of 36 answers per model, which is part of why it looks strictest. Most of the other experiments have a single grader or rater and one or two runs, and their task sets range from one prompt (E08a, E06c) to 20 scenarios (E06b). Treat all model-comparison results as indicative.
 - **Names and prices** are provider IDs and prices as recorded at run time through an OpenAI-compatible router; they will go stale.
 
 ## Repository layout
 
 | Path | What it is |
 |---|---|
-| `reproduce.py` | Recomputes the README tables from `results/`, redraws `docs/`, runs the fixture demo; `--check` for CI. |
+| `reproduce.py` | Rebuilds the README tables from `results/`, redraws `docs/`, runs the fixture demo; `--check` for CI. |
 | `email_triage/` | The email study: Gmail export (`pull.py`), dataset preparation and time split (`prepare.py`), TF-IDF baseline (`baseline.py`), LoRA and zero-shot (`triage_binary.py`), metrics, bootstrap, McNemar and paired difference (`metrics.py`), results assembly and chart. |
 | `modellab/` | Cost per pass and grader/candidate family checks (`scoring.py`), the README tables (`rollup.py`), the grader chart. |
 | `results/` | Committed result records; see [`results/README.md`](results/README.md). |
 | `tests/` | Offline tests, a 20-email synthetic fixture, and a privacy test that fails on real addresses or private names. |
+
+Commits written with an AI coding assistant carry a `Co-Authored-By: Claude` trailer, so `git log` and `git blame` show which lines came from them. All of `reproduce.py`, `modellab/rollup.py`, `modellab/chart.py` and `email_triage/prepare.py` did, as did most of this README and of the CI workflow.
 
 ## Run the email study on your own mailbox
 

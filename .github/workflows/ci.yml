@@ -42,8 +42,8 @@ jobs:
       - run: uv sync --locked --python ${{ matrix.python-version }}
       - run: uv run --locked ruff check .
       - run: uv run --locked python -m pytest   # offline: no network, no model downloads, no API keys
-      # Recomputes every headline number from results/, regenerates both figures and the fixture demo,
-      # and exits non-zero if anything differs from what is committed.
+      # Checks the README's tables and headline numbers against results/ (recomputing the derived ones),
+      # regenerates both figures, runs the fixture demo, and exits non-zero if anything differs.
       - run: uv run --locked python reproduce.py --check
 
   hooks-and-deps:
