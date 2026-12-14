@@ -12,7 +12,7 @@ The email study uses a baseline, bootstrap intervals and paired tests. The model
 
 **Results**
 
-- **Email triage.** On 150 held-out emails hand-labeled by the author, a LoRA-tuned Qwen2.5-0.5B was right 70.0% of the time and TF-IDF + logistic regression 68.0%. The paired difference is +2.0 points (95% CI -4.8 to +8.8; McNemar p = 0.70), so at this sample size the two cannot be told apart, and the interval excludes a LoRA advantage above 8.8 points. TF-IDF trains in 1.45 s instead of 283 s and answers in about 1 ms instead of 92 ms. The existing regex filter caught 1 of 71 important emails.
+- **Email triage.** On 150 held-out emails hand-labeled by the author, a LoRA-tuned Qwen2.5-0.5B (the fine-tune) was right 70.0% of the time and TF-IDF + logistic regression (the classic classifier) 68.0%. The paired difference is +2.0 points (95% CI -4.8 to +8.8; McNemar p = 0.70), so at this sample size the two cannot be told apart, and the interval excludes a LoRA advantage above 8.8 points. TF-IDF trains in 1.45 s instead of 283 s and answers in about 1 ms instead of 92 ms. The existing regex filter caught 1 of 71 important emails.
 - **Graders.** The LLM chosen as grader changed which model looked best. Five LLM graders scored the same 72 kimi and deepseek answers (three of them also scored glm's 36): gemini-3.7-flash passed 35 of kimi-k2.6's 36 answers and 11 of deepseek-v4.1-flash's, while claude-sonnet-5.5 passed 18 and 32. glm-5.3-flash had the lowest cost per passed task under each of the three graders that scored all three models ($0.0006 to $0.0010), and kimi-k2.6 the highest under all five.
 - **Reasoning effort.** Raising effort from low to high did not raise pass counts consistently (out of 12 under gpt-6-luna: kimi 5/5/7, deepseek 4/7/3, glm 7/5/5). For kimi, mean output tokens fell from 1,079 at low to 943 at high in these runs, so the setting may not have reached it.
 
@@ -25,13 +25,13 @@ uv sync                       # creates .venv from uv.lock
 uv run python reproduce.py    # rebuilds the result tables from results/, redraws both figures, runs a fixture demo
 ```
 
-No API key and no model downloads; it finishes in seconds. It recomputes what can be derived from the result files (accuracy, precision, recall and F1 from the confusion counts, the paired differences, pass totals, cost per pass, recorded spend) and reads the rest as stored (bootstrap intervals, McNemar p-values, latencies, training times, and each grader's pass count per 12-run cell, including the majority-of-3 count). `uv run python reproduce.py --check` fails if a recomputed number disagrees with its result file, a figure differs from what the code renders, or a table row or headline number is missing from this README. It is a text match: it does not catch a stale number left in some other sentence. CI runs it on Linux (Python 3.11 to 3.13) and Windows. Without uv: `python -m pip install -e . --group dev` (pip 25.1 or newer), then `python reproduce.py`.
+No API key and no model downloads; it finishes in seconds. `uv run python reproduce.py --check` fails if a recomputed number disagrees with its result file, a figure differs from what the code renders, or a table row or headline number is missing from this README. It is a text match, so a stale number left in some other sentence passes. CI runs it on Linux (Python 3.11 to 3.13) and Windows. What it recomputes and what it reads as stored: see [Development](#development).
 
 **Status:** one row is stale. The zero-shot model was scored with an earlier method (note 2 below); rerunning it with the fixed scoring needs the private email data.
 
 ## Email triage
 
-Binary "needs attention / skip" on 150 held-out real emails, hand-labeled by the author (71 important, 79 not). The split is by time: systems train on the 263 older emails and are tested on the 150 newest. Model input is the sender, subject and Gmail snippet (no bodies), cut to 600 characters. The 263 training labels were made by an LLM from a written rubric. Data is not released for privacy. Training and inference ran on a CPU laptop with no API spend; the cost of the LLM that labeled the training set was not recorded.
+Binary "needs attention / skip" text classification on 150 held-out real emails, hand-labeled by the author (71 important, 79 not). The split is by time: systems train on the 263 older emails and are tested on the 150 newest. Model input is the sender, subject and Gmail snippet (no bodies), cut to 600 characters. The 263 training labels were made by an LLM from a written rubric. Data is not released for privacy. Training and inference ran on a CPU laptop with no API spend; the cost of the LLM that labeled the training set was not recorded. The fine-tuning code uses PyTorch, Hugging Face Transformers and PEFT; the baseline uses scikit-learn.
 
 | System | Acc (95% CI) | Precision | Recall | F1 (95% CI) | p50 / p95 latency | Train time |
 |---|---|---|---|---|---|---|
@@ -62,7 +62,7 @@ What this says:
 - LoRA and TF-IDF disagree on 27 of 150 emails, split 15 to 12. The interval for the difference runs from -4.8 to +8.8 points, so the data are consistent with no gain and with a gain of several points. At this data size, the fine-tune shows no measurable benefit for about 200 times the training time and a median latency of 92 ms against about 1 ms. Whether more labeled data would separate them is untested: there is no learning curve.
 - The numbers came from these scripts (`email_triage/baseline.py`, `email_triage/triage_binary.py`, `email_triage/make_results.py`) on the private data. Library versions for that run were not recorded; `requirements-train.txt` now pins a stack, and new runs write installed versions into each predictions file. Since that run, the zero-shot scoring, the latency timing span and the p95 rule (now nearest rank) have changed; the LoRA, TF-IDF and rules accuracy numbers do not depend on those changes. Source: [`results/email-triage/lora-triage.json`](results/email-triage/lora-triage.json).
 
-## Model comparison
+## Model comparison (LLM-as-a-judge)
 
 Three low-cost models answered 6 planning tasks (plan, delegation brief, debug triage, cost judgment, 3-way choice, verify before reporting) at 3 reasoning-effort levels, 2 runs each: 108 runs, one-shot, no tools. Each answer passes or fails; fabrication is an automatic fail. The headline metric is candidate spend divided by passed tasks (undefined at zero passes; grader spend excluded). The runs happened in a separate harness that is not in this repo; `python -m modellab.rollup` builds these tables from the committed result files.
 
@@ -158,6 +158,8 @@ uv run ruff check .
 uv run pre-commit run --all-files
 uv run python -m modellab.rollup   # the model-comparison tables alone
 ```
+
+`reproduce.py` recomputes what can be derived from the result files (accuracy, precision, recall and F1 from the confusion counts, the paired differences, pass totals, cost per pass, grader spread, recorded spend, and in the "Other experiments" table the E06b mean accuracies and miss counts and the E07 caching savings) and reads the rest as stored (bootstrap intervals, McNemar p-values, latencies, training times, each grader's pass count per 12-run cell, including the majority-of-3 count, and the E06a and E01b scores). The E01-E05 and browser-tooling rows are not checked. Without uv: `python -m pip install -e . --group dev` (pip 25.1 or newer), then `python reproduce.py`.
 
 ## License
 
