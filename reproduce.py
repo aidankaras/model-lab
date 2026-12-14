@@ -39,7 +39,8 @@ from modellab import rollup
 ROOT = Path(__file__).resolve().parent
 RESULTS = ROOT / "results"
 EMAIL = RESULTS / "email-triage" / "lora-triage.json"
-NAMES = {"production-rules": "Regex rules (existing filter)", "zeroshot": "Zero-shot Qwen2.5-1.5B-Instruct",
+NAMES = {"production-rules": "Regex rules (existing filter)",
+         "zeroshot": "Zero-shot Qwen2.5-1.5B-Instruct (old scoring; a note in the README, not its main table)",
          "tfidf": "TF-IDF + logistic regression", "lora": "LoRA-tuned Qwen2.5-0.5B"}
 
 
