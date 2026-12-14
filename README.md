@@ -15,7 +15,7 @@ uv run python reproduce.py    # Python 3.11+ and uv; no API key, no model downlo
 
 **Built with** Python, scikit-learn, PyTorch, Hugging Face Transformers and PEFT, uv, pytest, ruff and GitHub Actions. The statistics, checks and charts use only the standard library.
 
-**What it shows about the engineering**
+**Where to look in the code**
 
 - The README's tables and headline numbers are checked against the data. [`reproduce.py`](reproduce.py) rebuilds the result tables from [`results/`](results/), recomputes the numbers that can be derived from them, redraws both figures, and with `--check` fails CI when one of those numbers or a figure differs. It is a text match, so a stale number elsewhere in a sentence is not caught ([Development](#development)). [`tests/test_reproduce.py`](tests/test_reproduce.py) shows it fails on a changed README number, figure or result file.
 - The paired comparison is recovered from summary counts. The per-email predictions are private, so [`discordant_splits`](email_triage/metrics.py) finds the only split of disagreements (15 to 12) that fits the stored accuracies and McNemar p = 0.7011, and `acc_diff_ci` turns it into the interval above.
