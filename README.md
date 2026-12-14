@@ -17,7 +17,7 @@ uv run python reproduce.py    # Python 3.11+ and uv; no API key, no model downlo
 
 **What it shows about the engineering**
 
-- The README is checked against the data. [`reproduce.py`](reproduce.py) rebuilds the result tables from [`results/`](results/), recomputes the numbers that can be derived from them, redraws both figures, and with `--check` fails CI when a number or figure differs. [`tests/test_reproduce.py`](tests/test_reproduce.py) shows it fails on a changed README number, figure or result file.
+- The README's tables and headline numbers are checked against the data. [`reproduce.py`](reproduce.py) rebuilds the result tables from [`results/`](results/), recomputes the numbers that can be derived from them, redraws both figures, and with `--check` fails CI when one of those numbers or a figure differs. It is a text match, so a stale number elsewhere in a sentence is not caught ([Development](#development)). [`tests/test_reproduce.py`](tests/test_reproduce.py) shows it fails on a changed README number, figure or result file.
 - The paired comparison is recovered from summary counts. The per-email predictions are private, so [`discordant_splits`](email_triage/metrics.py) finds the only split of disagreements (15 to 12) that fits the stored accuracies and McNemar p = 0.7011, and `acc_diff_ci` turns it into the interval above.
 - CI runs ruff, the offline tests and the check on Ubuntu (Python 3.11 to 3.13) and Windows ([`ci.yml`](.github/workflows/ci.yml)), from dependencies locked in [`uv.lock`](uv.lock). [`tests/test_privacy.py`](tests/test_privacy.py) fails the build if a real email address or a private name gets into the tree.
 
@@ -132,7 +132,7 @@ flowchart LR
     res --> rep["reproduce.py<br/>uses metrics.py and rollup.py"]
     rep --> readme["README tables and numbers"]
     rep --> figs["docs/*.svg via chart.py"]
-    rep -->|"CI runs it with --check: any mismatch fails"| ci["GitHub Actions"]
+    rep -->|"CI runs it with --check: a checked number or figure that differs fails"| ci["GitHub Actions"]
 ```
 
 | Path | What it is |
