@@ -19,7 +19,7 @@ uv run python reproduce.py    # Python 3.11+ and uv; no API key, no model downlo
 
 - The README's tables and headline numbers are checked against the data. [`reproduce.py`](reproduce.py) rebuilds the result tables from [`results/`](results/), recomputes the numbers that can be derived from them, redraws both figures, and with `--check` fails CI when one of those numbers or a figure differs. It is a text match, so a stale number elsewhere in a sentence is not caught ([Development](#development)). [`tests/test_reproduce.py`](tests/test_reproduce.py) shows it fails on a changed README number, figure or result file.
 - The paired comparison is recovered from summary counts. The per-email predictions are private, so [`discordant_splits`](email_triage/metrics.py) finds the only split of disagreements (15 to 12) that fits the stored accuracies and McNemar p = 0.7011, and `acc_diff_ci` turns it into the interval above.
-- CI runs ruff, the offline tests and the check on Ubuntu (Python 3.11 to 3.13) and Windows ([`ci.yml`](.github/workflows/ci.yml)), from dependencies locked in [`uv.lock`](uv.lock). [`tests/test_privacy.py`](tests/test_privacy.py) fails the build if a real email address or a private name gets into the tree.
+- CI runs ruff, the offline tests and the check on Ubuntu (Python 3.11 to 3.13) and Windows ([`ci.yml`](.github/workflows/ci.yml)), from dependencies locked in [`uv.lock`](uv.lock). [`tests/test_privacy.py`](tests/test_privacy.py) fails the build on any email address outside `example.com` and `acme.com`, or on a listed private name (stored as hashes).
 
 ## Email triage
 
@@ -34,7 +34,7 @@ uv run python reproduce.py    # Python 3.11+ and uv; no API key, no model downlo
 | TF-IDF + logistic regression | .680 (.600-.753) | .658 | .676 | .667 (.571-.748) | 1 / 7 ms² | 1.45 s |
 | LoRA-tuned Qwen2.5-0.5B | .700 (.627-.773) | .691 | .662 | .676 (.576-.761) | 92 / 138 ms | 283 s |
 
-Intervals: 95% percentile bootstrap over emails, 2000 resamples. Paired comparisons against LoRA:
+Intervals: 95% percentile bootstrap over emails, 2000 resamples. Paired comparisons against LoRA (the accuracy-difference interval is a normal approximation for paired proportions, not a bootstrap):
 
 | LoRA vs | Emails only LoRA got right | Emails only the other got right | Accuracy difference (95% CI) | Exact McNemar p |
 |---|---|---|---|---|
