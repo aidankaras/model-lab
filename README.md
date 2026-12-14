@@ -122,7 +122,7 @@ Every result file, and what the model names refer to, is described in [`results/
 
 ## How it works
 
-The experiments ran on private data (the emails) and in a private harness (the LLM runs). What they produced is committed under `results/`; everything in this README is rebuilt from those files.
+The experiments ran on private data (the emails) and in a private harness (the LLM runs). What they produced is committed under `results/`, and the README's tables and figures are rebuilt from those files.
 
 ```mermaid
 flowchart LR
