@@ -11,12 +11,32 @@ sys.path.insert(0, str(ROOT))
 
 
 def test_discordant_splits_are_unique_for_tfidf_and_rules():
-    import reproduce
+    from email_triage.metrics import discordant_splits
 
     # LoRA 105/150 right, TF-IDF 102, rules 80; stored exact McNemar p-values 0.7011 and 0.0031
-    assert reproduce.discordant_splits(105, 102, 150, 0.7011) == [(15, 12)]
-    assert reproduce.discordant_splits(105, 80, 150, 0.0031) == [(46, 21)]
-    assert len(reproduce.discordant_splits(105, 67, 150, 0.0)) > 1  # zero-shot: not derivable
+    assert discordant_splits(105, 102, 150, 0.7011) == [(15, 12)]
+    assert discordant_splits(105, 80, 150, 0.0031) == [(46, 21)]
+    assert len(discordant_splits(105, 67, 150, 0.0)) > 1  # zero-shot: not derivable
+
+
+def test_lora_minus_derives_or_reads_the_paired_difference():
+    from email_triage.metrics import lora_minus
+
+    d = json.loads((ROOT / "results" / "email-triage" / "lora-triage.json").read_text(encoding="utf-8"))
+    assert lora_minus(d, "tfidf") == (0.02, (-0.048, 0.088))
+    assert lora_minus(d, "zeroshot") is None  # 24 splits fit p = 0.0
+    d["acc_diff_vs_lora"] = {"tfidf": {"lora_minus_other": 0.05, "ci95": [0.01, 0.09]}}
+    assert lora_minus(d, "tfidf") == (0.05, (0.01, 0.09))  # newer files store it; read, do not derive
+
+
+def test_email_figure_leaves_out_the_stale_zero_shot_row():
+    from email_triage.chart import render
+
+    d = json.loads((ROOT / "results" / "email-triage" / "lora-triage.json").read_text(encoding="utf-8"))
+    svg = render(d)
+    assert "Not shown: Zero-shot" in svg and ">0.45<" not in svg
+    d["models"]["zeroshot"]["scoring"] = "sum log-prob of full label: IMPORTANT minus SKIP"
+    assert ">0.45<" in render(d)  # a rerun with the current scoring is drawn again
 
 
 def test_reproduce_check_passes(capsys):

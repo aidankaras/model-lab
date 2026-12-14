@@ -16,7 +16,7 @@ the majority-of-3 counts), and the E06a and E01b scores.
    interval follow from that split (email_triage.metrics.acc_diff_ci).
 2. Model comparison: the effort-ladder table and the per-grader table (modellab.rollup), and the numbers in
    the "Other experiments" rows for E06a, E06b, E01b and E07.
-3. Figures: renders docs/email-triage.svg and docs/grader-passes.svg.
+3. Figures: renders docs/email-triage.svg (without the stale zero-shot row) and docs/grader-passes.svg.
 4. Fixture demo: runs the TF-IDF baseline and the results assembly on 20 synthetic emails
    (tests/fixtures; needs scikit-learn from the dev group).
 
@@ -32,7 +32,7 @@ import tempfile
 from pathlib import Path
 
 from email_triage import chart as email_chart
-from email_triage.metrics import acc_diff_ci, mcnemar_exact_p, prf
+from email_triage.metrics import acc_diff_ci, discordant_splits, prf
 from modellab import chart as grader_chart
 from modellab import rollup
 
@@ -51,17 +51,6 @@ def f3(x: float) -> str:
 def preds_from_counts(m: dict) -> list[dict]:
     return ([{"gold": 1, "pred": 1, "ms": 0}] * m["tp"] + [{"gold": 0, "pred": 1, "ms": 0}] * m["fp"]
             + [{"gold": 1, "pred": 0, "ms": 0}] * m["fn"] + [{"gold": 0, "pred": 0, "ms": 0}] * m["tn"])
-
-
-def discordant_splits(right_a: int, right_b: int, n: int, p: float) -> list[tuple[int, int]]:
-    """Every (a right & b wrong, a wrong & b right) split consistent with both correct counts and the stored p."""
-    d = right_a - right_b
-    out = []
-    for b10 in range(n + 1):
-        b01 = b10 + d
-        if 0 <= b01 <= min(right_a, n - right_b) and b10 <= min(right_b, n - right_a) and mcnemar_exact_p(b01, b10) == p:
-            out.append((b01, b10))
-    return out
 
 
 def email_section() -> tuple[list[str], list[str], list[str]]:
@@ -112,7 +101,7 @@ def model_section() -> tuple[list[str], list[str]]:
     spread = rollup.grader_spread(str(RESULTS))
     graders = rollup.by_grader(str(RESULTS))
     names = json.loads((RESULTS / "grader-robustness.json").read_text(encoding="utf-8"))["graders"]
-    usd = rollup._usd
+    usd = rollup.usd
     lines = [f"Effort ladder: {sum(v['runs'] for v in ladder.values())} runs", "",
              "| Model | Passed, luna | $/pass, luna | Passed, majority of 3 | $/pass, majority | Grader spread per cell |",
              "|---|---|---|---|---|---|"]
@@ -139,7 +128,7 @@ def model_section() -> tuple[list[str], list[str]]:
     must.append(f"Mean output rose from {round(sum(knob['low']) / 2)} tokens at low to {round(sum(knob['high']) / 2)} "
                 f"at high; the two medium runs were {knob['medium'][0]} and {knob['medium'][1]}")
     per_level = ladder_file["pass_counts_out_of_12_runs_per_level"]
-    must.append(", ".join(f"{rollup._short(k)} " + "/".join(str(v[lv]) for lv in rollup.LEVELS)
+    must.append(", ".join(f"{rollup.short_name(k)} " + "/".join(str(v[lv]) for lv in rollup.LEVELS)
                           for k, v in per_level.items()))
     spend = f"${rollup.recorded_spend(str(RESULTS)):.2f}"
     must.append(f"Recorded spend across all result files is {spend}")
@@ -182,7 +171,7 @@ def other_section() -> tuple[list[str], list[str], list[str]]:
 
     e01b = _load("e01b-session-benchmark.json")["results"]
     order = sorted((k for k in e01b if k != "note"), key=lambda k: -int(e01b[k].split("/")[0]))
-    session = ", ".join(f"{rollup._short(k)} {e01b[k].split(' ')[0]}" for k in order)
+    session = ", ".join(f"{rollup.short_name(k)} {e01b[k].split(' ')[0]}" for k in order)
 
     cache = _load("e07-prompt-cache.json")
     price = cache["cost_glm_5_3_flash"]["prices"]

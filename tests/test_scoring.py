@@ -99,7 +99,9 @@ def test_grader_chart_matches_committed_svg():
 
     root = Path(__file__).parent.parent
     svg = render(str(root / "results"))
-    assert svg.count("<circle") == 5 + 2 and "glm not graded" in svg  # 5 kimi dots + 2 legend markers
+    assert svg.count("<circle") == 5 + 1 and "glm not graded" in svg  # 5 kimi dots + 1 legend marker
+    assert svg.index("gemini-3.7-flash") < svg.index("claude-sonnet-5.5")  # sorted by kimi minus deepseek
+    assert "kimi by 24" in svg and "deepseek by 14" in svg and "tied" in svg
     assert svg + "\n" == (root / "docs/grader-passes.svg").read_text(encoding="utf-8")
 
 

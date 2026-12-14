@@ -1,6 +1,8 @@
 """Scoring helpers: cost per passed task and grader/candidate family separation.
 
-Pure stdlib so it runs offline.
+Pure stdlib so it runs offline. `rollup` uses cost_per_pass and grader_conflicts. task_score, summarize and
+assert_grader_separate state the pass rule (a fabrication fails the task) and the per-model roll-up; no
+committed result is computed with them here, because the per-task records stayed in the private harness.
 """
 from __future__ import annotations
 

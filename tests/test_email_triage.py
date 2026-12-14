@@ -191,8 +191,9 @@ def test_chart_renders_svg():
 
     d = json.loads((ROOT / "results/email-triage/lora-triage.json").read_text())
     svg = render(d)
-    assert svg.startswith("<svg") and "LoRA 0.5B" in svg and "TF-IDF" in svg
-    assert "old scoring" in svg  # the committed zero-shot row predates the fixed scoring and says so
+    assert svg.startswith("<svg") and "LoRA-tuned Qwen2.5-0.5B" in svg and "TF-IDF" in svg
+    assert "older scoring method" in svg  # the committed zero-shot row predates the fixed scoring and says so
+    assert "LoRA minus TF-IDF: +2.0 points (95% CI -4.8 to +8.8)" in svg
     # the committed chart is exactly what render() produces from the committed results
     assert svg + "\n" == (ROOT / "docs/email-triage.svg").read_text(encoding="utf-8")
 

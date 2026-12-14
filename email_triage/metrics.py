@@ -96,6 +96,35 @@ def acc_diff_ci(b01: int, b10: int, n: int, z: float = 1.96) -> tuple[float, tup
     return round(diff, 3), (round(diff - z * se, 3), round(diff + z * se, 3))
 
 
+def discordant_splits(right_a: int, right_b: int, n: int, p: float) -> list[tuple[int, int]]:
+    """Every (a right & b wrong, a wrong & b right) split that fits both correct counts and a stored McNemar p.
+
+    Used when only summary counts are public: if exactly one split fits, the paired difference follows from it.
+    """
+    d = right_a - right_b
+    out = []
+    for b10 in range(n + 1):
+        b01 = b10 + d
+        if 0 <= b01 <= min(right_a, n - right_b) and b10 <= min(right_b, n - right_a) and mcnemar_exact_p(b01, b10) == p:
+            out.append((b01, b10))
+    return out
+
+
+def lora_minus(results: dict, other: str) -> tuple[float, tuple[float, float]] | None:
+    """LoRA's accuracy minus `other`'s with its 95% interval, from a results file.
+
+    Read directly when the file has it (runs of make_results since the paired difference was added); otherwise
+    derived from the unique discordant split, or None when several splits fit the stored p-value.
+    """
+    stored = results.get("acc_diff_vs_lora", {}).get(other)
+    if stored:
+        return stored["lora_minus_other"], tuple(stored["ci95"])
+    m, n = results["models"], results["test_n"]
+    splits = discordant_splits(m["lora"]["tp"] + m["lora"]["tn"], m[other]["tp"] + m[other]["tn"], n,
+                               results["mcnemar_p_vs_lora"][other])
+    return acc_diff_ci(*splits[0], n) if len(splits) == 1 else None
+
+
 def production_preds(rows: list[dict]) -> list[dict]:
     """The incumbent rules' stored decisions on the test split, scored against gold."""
     return [{"gold": r["gold"], "pred": r["prod"], "ms": 0} for r in rows if r["split"] == "test"]

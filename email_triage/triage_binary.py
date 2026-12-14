@@ -90,7 +90,8 @@ def run(mode: str, data: str, labels_path: str, out_dir: str) -> None:
     with open(data) as f:
         rows = [json.loads(line) for line in f if line.strip()]
     train, test = split_rows(rows, load_train_labels(labels_path))
-    torch.manual_seed(int(os.environ.get("SEED", "0")))
+    seed, epochs = int(os.environ.get("SEED", "0")), int(os.environ.get("EPOCHS", "4"))
+    torch.manual_seed(seed)
     torch.set_num_threads(int(os.environ.get("THREADS", "6")))
     out = []
     if mode == "lora":
@@ -108,7 +109,8 @@ def run(mode: str, data: str, labels_path: str, out_dir: str) -> None:
         ds = Dataset.from_dict({"text": [email_text(r) for r in train], "label": [r["y"] for r in train]}).map(
             lambda b: tok(b["text"], truncation=True, max_length=160), batched=True)
         t0 = time.time()
-        Trainer(model=m, args=TrainingArguments("out-bin", num_train_epochs=int(os.environ.get("EPOCHS", "4")),
+        # Trainer requires an output directory; with save_strategy="no" no checkpoint is written to it.
+        Trainer(model=m, args=TrainingArguments("out-bin", num_train_epochs=epochs,
                 per_device_train_batch_size=8, learning_rate=3e-4, logging_steps=10, save_strategy="no",
                 report_to=[], use_cpu=True), train_dataset=ds, data_collator=DataCollatorWithPadding(tok)).train()
         train_s = time.time() - t0
@@ -118,8 +120,7 @@ def run(mode: str, data: str, labels_path: str, out_dir: str) -> None:
             with torch.no_grad():
                 p = int(m(**tok(email_text(r), return_tensors="pt", truncation=True, max_length=160)).logits.argmax())
             out.append({"tid": r["tid"], "gold": r["y"], "pred": p, "ms": (time.time() - t) * 1000})
-        meta = {"base": base, "train_n": len(train), "train_seconds": round(train_s),
-                "seed": int(os.environ.get("SEED", "0")), "epochs": int(os.environ.get("EPOCHS", "4"))}
+        meta = {"base": base, "train_n": len(train), "train_seconds": round(train_s), "seed": seed, "epochs": epochs}
     else:
         from transformers import AutoModelForCausalLM
 
