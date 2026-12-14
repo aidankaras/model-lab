@@ -1,19 +1,21 @@
-"""Check every headline number in the README against the committed result files, and recompute those that can
-be derived from them. Offline, a few seconds, no API keys.
+"""Check the README's tables and headline numbers against the committed result files, and recompute those that
+can be derived from them. Offline, a few seconds, no API keys.
 
 Usage: python reproduce.py [--check]
 
 Recomputed: accuracy, precision, recall and F1 (from the confusion counts), the paired accuracy differences,
-pass totals, cost per pass, grader spread and recorded spend. Read as stored and only checked as text in the
-README: bootstrap intervals, McNemar p-values, latencies, training times and per-cell pass counts (including
-the majority-of-3 counts).
+pass totals, cost per pass, grader spread, recorded spend, and in the "Other experiments" table the E06b mean
+accuracies and miss counts and the E07 caching savings and price ratio. Read as stored and only checked as text
+in the README: bootstrap intervals, McNemar p-values, latencies, training times, per-cell pass counts (including
+the majority-of-3 counts), and the E06a and E01b scores.
 
 1. Email triage: recomputes accuracy, precision, recall and F1 from the confusion counts in
    results/email-triage/lora-triage.json and prints them with the stored intervals and McNemar p-values.
    The per-email predictions are private, so the paired accuracy difference is derived: the stored accuracies
    and exact McNemar p-value admit exactly one split of discordant emails, and the difference and its 95%
    interval follow from that split (email_triage.metrics.acc_diff_ci).
-2. Model comparison: the effort-ladder table and the per-grader table (modellab.rollup).
+2. Model comparison: the effort-ladder table and the per-grader table (modellab.rollup), and the numbers in
+   the "Other experiments" rows for E06a, E06b, E01b and E07.
 3. Figures: renders docs/email-triage.svg and docs/grader-passes.svg.
 4. Fixture demo: runs the TF-IDF baseline and the results assembly on 20 synthetic emails
    (tests/fixtures; needs scikit-learn from the dev group).
@@ -145,6 +147,62 @@ def model_section() -> tuple[list[str], list[str]]:
     return lines, must
 
 
+def _load(name: str) -> dict:
+    return json.loads((RESULTS / name).read_text(encoding="utf-8"))
+
+
+def other_section() -> tuple[list[str], list[str], list[str]]:
+    """(printed lines, disagreements, README strings) for the numbers in the "Other experiments" table."""
+    problems = []
+    e06a = sorted(_load("e06a-goal-routing.json")["results"], key=lambda r: -int(r["matches"].split("/")[0]))
+    goal = ", ".join(f"{r['model'].split('/')[-1].removesuffix(' (baseline)')} {r['matches']}" for r in e06a)
+
+    e06b = _load("e06b-scenario-routing.json")
+    runs = e06b["per_run"]
+    errors = {run: [e.split(":", 1) for e in v["errors"]] for run, v in runs.items()}
+    misses = sum(len(v) for v in errors.values())
+    by_model: dict[str, set[str]] = {}
+    for run, errs in errors.items():  # runs are named "<model>-r<n>"
+        by_model.setdefault(run.rsplit("-", 1)[0], set()).update(
+            item for item, wrong in errs if wrong == "default!=none")
+    both = set.intersection(*by_model.values())
+    on_both = sum(1 for errs in errors.values() for item, _ in errs if item in both)
+    acc = {}
+    for m, k in (("openai/gpt-6-luna", "luna"), ("deepseek/deepseek-v4-flash", "ds")):
+        scores = [v["accuracy"] for r, v in runs.items() if r.rsplit("-", 1)[0] == k]
+        acc[m.split("/")[-1]] = sum(scores) / len(scores)
+    for m, a in acc.items():
+        stored = e06b["mean_accuracy"][next(k for k in e06b["mean_accuracy"] if k.endswith(m))]
+        if abs(a - stored) > 1e-9:
+            problems.append(f"E06b {m}: mean of the two runs is {a}, the file says {stored}")
+    words = ("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+    route = (f"Mean accuracy {', '.join(f'{m} {a:.3f}' for m, a in acc.items())}. "
+             f"{on_both} of the {misses} misses are on {words[len(both)]} items labeled \"none\" where both models "
+             f"answered \"default\"")
+
+    e01b = _load("e01b-session-benchmark.json")["results"]
+    order = sorted((k for k in e01b if k != "note"), key=lambda k: -int(e01b[k].split("/")[0]))
+    session = ", ".join(f"{rollup._short(k)} {e01b[k].split(' ')[0]}" for k in order)
+
+    cache = _load("e07-prompt-cache.json")
+    price = cache["cost_glm_5_3_flash"]["prices"]
+    saved = []
+    for s in ("A", "B"):
+        turns = _load("e07-parsed.json")[s]
+        fresh, cached = sum(t["tokens_in"] for t in turns), sum(t["cache_read"] for t in turns)
+        saved.append(1 - (fresh * price["input"] + cached * price["cached"]) / ((fresh + cached) * price["input"]))
+        stored = cache["cost_glm_5_3_flash"]["recomputed"][s]["input_cost_saved"]
+        if round(saved[-1], 2) != stored:
+            problems.append(f"E07 session {s}: input cost saved recomputed {saved[-1]:.4f}, the file says {stored}")
+    ratio = price["input"] / price["cached"]
+    caching = (f"saved only {saved[0]:.0%} and {saved[1]:.0%} of input cost, because cached input on glm is only "
+               f"about {ratio:.1f}x cheaper than fresh input ({cache['cache_ratio']['deepseek-v4.1-flash']}x on "
+               "deepseek, not run)")
+
+    must = [goal, route, session, caching]
+    return ["", "Other experiments:"] + [f"- {s}" for s in must], problems, must
+
+
 def figures(out_dir: Path) -> list[str]:
     problems = []
     email_chart.main(str(EMAIL), str(out_dir / "email-triage.svg"))
@@ -168,20 +226,24 @@ def main(argv: list[str]) -> int:
     check = "--check" in argv
     email_lines, problems, must = email_section()
     model_lines, model_must = model_section()
-    print("\n".join(email_lines + [""] + model_lines))
+    other_lines, other_problems, other_must = other_section()
+    problems += other_problems
+    model_must += other_must
+    print("\n".join(email_lines + [""] + model_lines + other_lines))
     with tempfile.TemporaryDirectory() as tmp:
-        problems += figures(Path(tmp))
-        print("\nFigures re-rendered from results/:", "identical to docs/" if not problems else "DIFFERENT")
+        figure_problems = figures(Path(tmp))
+        problems += figure_problems
+        print("\nFigures re-rendered from results/:", "identical to docs/" if not figure_problems else "DIFFERENT")
         print("\nFixture demo (20 synthetic emails, TF-IDF baseline):")
         problems += fixture_demo(Path(tmp))
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     missing = [s for s in must + model_must if s not in readme]
     problems += [f"README.md is missing: {s}" for s in missing]
-    print("\nREADME headline numbers:", "all present" if not missing else f"{len(missing)} missing")
+    print("\nREADME tables and headline numbers:", "all present" if not missing else f"{len(missing)} missing")
     for p in problems:
         print("PROBLEM:", p)
     if not problems:
-        print("\nAll README numbers match the committed files.")
+        print("\nEvery checked README number matches the committed files.")
     return 1 if (check and problems) else 0
 
 
