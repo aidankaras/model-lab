@@ -45,7 +45,7 @@ def cost_note(d: dict) -> tuple[str, str]:
 def render(results: dict) -> str:
     models = [m for m in LABELS if m in results["models"] and not is_stale(m, results["models"][m])]
     stale = [m for m in LABELS if m in results["models"] and is_stale(m, results["models"][m])]
-    w, left, right, top, plot_h = 700, 56, 110, 84, 165
+    w, left, right, top, plot_h = 700, 56, 110, 84, 150
     base = top + plot_h
     h = base + 82
     group_w = (w - left - right) / len(models)
