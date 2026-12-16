@@ -1,6 +1,8 @@
 """Tables and the figure of the label-budget study, from results/label-budget/summary.json and the raw timings.
 
-Usage: python -m label_budget.report      prints every table; reproduce.py checks them against the pages
+Usage: python -m label_budget.report      prints every table and redraws docs/label-budget.svg
+
+reproduce.py --check compares both with the committed pages.
 """
 from __future__ import annotations
 
@@ -36,7 +38,7 @@ def bench() -> dict[str, dict]:
 
 
 def size(mb: float) -> str:
-    return f"{mb / 1000:.2f} GB" if mb >= 1000 else f"{mb:.1f} MB"
+    return f"{mb / 1000:.1f} GB" if mb >= 950 else f"{mb * 1000:.0f} KB" if mb < 1 else f"{mb:.0f} MB"
 
 
 def secs(x: float) -> str:
@@ -58,10 +60,11 @@ def levels_table(s: dict) -> list[str]:
 def cost_table(s: dict) -> list[str]:
     b = bench()
     rows = ["| | " + " | ".join(NAMES[k] for k in ORDER) + " |", "|---|---|---|---|"]
-    rows.append("| Choosing settings and training | " + " | ".join(
+    rows.append("| Training once on 256 sentences | " + " | ".join(
+        secs(b[k]["train_s"]) + (", nearly all embedding" if k == "embed" else "") for k in ORDER) + " |")
+    rows.append("| Trying six settings, then training | " + " | ".join(
         secs(s["time_s"][k][str(PRIMARY_N)]["tune_s"] + s["time_s"][k][str(PRIMARY_N)]["fit_s"])
-        + (" + embedding" if k == "embed" else "") for k in ORDER) + " |")
-    rows.append("| Training once | " + " | ".join(secs(b[k]["train_s"]) for k in ORDER) + " |")
+        + (" once embedded" if k == "embed" else "") for k in ORDER) + " |")
     rows.append("| One sentence, median / 95th percentile | " + " | ".join(
         f"{b[k]['p50']:.1f} / {b[k]['p95']:.1f} ms" for k in ORDER) + " |")
     rows.append("| Peak memory | " + " | ".join(size(b[k]["peak_mb"]) for k in ORDER) + " |")
@@ -129,7 +132,8 @@ def mark(system: str, x: float, y: float, r: float, fill: str, opacity: float = 
 def render_figure(s: dict, runs: list[dict], gold: str) -> str:
     w, h, top, base = 800, 372, 104, 316
     left, right = 52, 372  # left panel
-    p0, p1 = 520, 776  # right panel
+    p0, p1 = 548, 780  # right panel
+    names = 410  # where its row names start
     ns = list(DRAWS)
     acc = {(r["system"], r["n"], r["draw"]): sum(a == b for a, b in zip(r["eval"], gold)) / len(gold) for r in runs}
     lo = math.floor(min(min(acc.values()), s["eval_majority"]) * 20) / 20
@@ -146,7 +150,7 @@ def render_figure(s: dict, runs: list[dict], gold: str) -> str:
          '<text x="20" y="22" font-size="15" font-weight="bold">Same labels, three ways to use them: '
          'accuracy on email sentences</text>']
     for k, m in enumerate(ORDER):
-        lx = 20 + (0, 222, 468)[k]
+        lx = 20 + (0, 200, 430)[k]
         p += [mark(m, lx + 6, 41, 5, COLOR[m]), f'<text x="{lx + 18}" y="45">{NAMES[m]}</text>']
     p += ['<text x="20" y="74" font-weight="bold">Accuracy by labels in total</text>',
           f'<text x="20" y="90" fill="{INK_2}">small marks: single draws; line: mean</text>']
@@ -181,8 +185,8 @@ def render_figure(s: dict, runs: list[dict], gold: str) -> str:
     def gx(v: float) -> float:
         return p0 + (p1 - p0) * (v - g0) / (g1 - g0)
 
-    p += [f'<text x="{p0 - 110}" y="74" font-weight="bold">LoRA minus the alternative, {PRIMARY_N} labels</text>',
-          f'<text x="{p0 - 110}" y="90" fill="{INK_2}">points of accuracy, 97.5% intervals</text>']
+    p += [f'<text x="{names}" y="74" font-weight="bold">LoRA minus the alternative, {PRIMARY_N} labels</text>',
+          f'<text x="{names}" y="90" fill="{INK_2}">points of accuracy, 97.5% intervals</text>']
     for v in range(g0, g1 + 1, 2 if g1 - g0 <= 16 else 4):
         p += [f'<line x1="{gx(v):.1f}" x2="{gx(v):.1f}" y1="{top + 14}" y2="{base}" stroke="{GRID}"/>',
               f'<text x="{gx(v):.1f}" y="{base + 17}" text-anchor="middle" fill="{INK_2}">{v:+d}</text>'.replace("+0", "0")]
@@ -193,14 +197,15 @@ def render_figure(s: dict, runs: list[dict], gold: str) -> str:
     for i, (name, c) in enumerate(rows):
         yy = top + 22 + step * (i + 0.5)
         if c is None:
-            p.append(f'<text x="{p0 - 110}" y="{yy + 6:.1f}" font-weight="bold" font-size="11">{name}</text>')
+            p.append(f'<text x="{names}" y="{yy + 6:.1f}" font-weight="bold" font-size="11">{name}</text>')
             continue
         other = "tfidf" if name.endswith("TF-IDF") else "embed"
         a, b, m = (gx(100 * c[k]) for k in ("low", "high", "diff"))
-        p += [f'<text x="{p0 - 110}" y="{yy + 4:.1f}">{name}</text>',
+        p += [f'<text x="{names}" y="{yy + 4:.1f}">{name}</text>',
               f'<line x1="{a:.1f}" x2="{b:.1f}" y1="{yy:.1f}" y2="{yy:.1f}" stroke="{INK}" stroke-width="2"/>',
               mark(other, m, yy, 5, COLOR[other]),
-              f'<text x="{m:.1f}" y="{yy - 9:.1f}" text-anchor="middle" font-size="11">{100 * c["diff"]:+.1f}</text>']
+              f'<text x="{m:.1f}" y="{yy - 9:.1f}" text-anchor="middle" font-size="11" stroke="white" stroke-width="4" '
+              f'paint-order="stroke">{100 * c["diff"]:+.1f}</text>']
     p += [f'<text x="20" y="{h - 8}" fill="{INK_2}" font-size="11">{s["eval_rows"]:,} evaluation sentences. Labels in total include '
           'those used to choose settings. Sizes other than the planned one are exploratory.</text>', "</svg>"]
     return "\n".join(p) + "\n"
@@ -215,3 +220,4 @@ def figure(out: Path) -> None:
 if __name__ == "__main__":
     assert set(ORDER) == set(SYSTEMS)
     print("\n".join(section()[0]))
+    figure(analyze.ROOT / "docs" / "label-budget.svg")

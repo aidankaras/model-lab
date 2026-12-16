@@ -69,6 +69,11 @@ def main(argv: list[str] | None = None) -> None:
     taken = set(rows)
     new = [pool[r][0] for r in train if r not in taken][:WARM + CALLS]
     setting = S.SETTINGS[a.system][0]
+    import sklearn.feature_extraction.text  # noqa: F401  (imports stay out of the training time)
+    import sklearn.linear_model  # noqa: F401
+    import sklearn.pipeline  # noqa: F401
+    import sklearn.preprocessing  # noqa: F401
+
     clock = time.perf_counter
     rec = {"system": a.system, "n": N, "setting": setting, "threads": a.threads}
     with tempfile.TemporaryDirectory() as tmp:
