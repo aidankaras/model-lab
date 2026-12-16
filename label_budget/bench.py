@@ -135,7 +135,7 @@ def main(argv: list[str] | None = None) -> None:
             rec[k] = round(rec[k], 2)
     rec["machine"] = {"cpu": platform.processor(), "logical_cores": os.cpu_count(), "system": platform.system(),
                       "python": platform.python_version()}
-    Path(a.out).write_text(json.dumps(rec), encoding="utf-8")
+    Path(a.out).write_text(json.dumps(rec) + "\n", encoding="utf-8", newline="\n")
     mid = sorted(rec["one_sentence_ms"])[CALLS // 2]
     print(a.system, "train", rec["train_s"], "s, median", mid, "ms, peak", rec["peak_mb"], "MB, own",
           rec["own_mb"], "MB, base", rec["base_mb"], "MB")
