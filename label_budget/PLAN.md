@@ -73,3 +73,10 @@ In the pilot LoRA was 0.0 to 4.1 points above TF-IDF and between 2.5 below and 0
 ## Changes after the first commit
 
 - After the pilot, before any evaluation sentence was scored: power filled in; draws at 512 cut from five to three, because one LoRA point took 22 to 65 minutes on a busy laptop and the whole run was to stay near 12 hours.
+
+## Notes after scoring
+
+The text above is unchanged. These notes say where it claims more than the code does.
+
+- **2026-12-16, split.** "Sentences that ... come from the same Enron message or subject, are kept on one side" and "Whole messages are on one side of the split there" have exceptions. `data.py` does not link sentences found in more than 10 archive files (132 rows), or subjects with fewer than 8 letters or digits. As a result at least 57 rows (28 training, 29 evaluation) share an archive message with a row on the other side. Counts and the result without those evaluation rows are in `docs/label-budget-details.md`.
+- **2026-12-16, label errors.** The 4 point threshold assumes wrong labels are spread at random. In the blind reading they lean one way: in 12 of 17 disagreements the dataset says 1 and the reader 0, in 5 the reverse.

@@ -42,6 +42,13 @@ def test_match_ignores_line_wraps_and_skips_short_sentences():
     assert lengths["train:1"] == 6
 
 
+def test_shared_rows_finds_messages_on_both_sides():
+    split = {"train": [1, 2], "eval": [3, 4]}
+    many = [[f"f{i}", ""] for i in range(11)]
+    d = data.shared_rows(split, {"train:1": many, "train:3": [["f5", ""]], "train:4": [["g", ""]], "test:2": many})
+    assert (d["not_linked"], d["shared_train"], d["shared_eval"]) == ([1], [1], [3])
+
+
 def test_inner_split_is_stratified_and_complete():
     y = [1] * 30 + [0] * 70
     fit, check = systems.inner_split(y, seed=3)
@@ -146,6 +153,42 @@ def test_one_changed_prediction_changes_the_summary(committed):
     k = next(i for i, x in enumerate(r) if (x["system"], x["n"]) == ("lora", 256))
     r[k]["eval"] = ("0" if r[k]["eval"][0] == "1" else "1") + r[k]["eval"][1:]
     assert analyze.summarize(split, r, slices) != json.loads((RES / "summary.json").read_text(encoding="utf-8"))
+
+
+def test_pages_are_rounded_once(committed):
+    """18,331 of 24,040 is 76.2521%. Cut to four decimals first (0.7625) it would print as 76.2%."""
+    from label_budget import report
+
+    _, (split, runs, _) = committed
+    lora = [r["eval"] for r in runs if (r["system"], r["n"]) == ("lora", 256)]
+    right = sum(a == b for e in lora for a, b in zip(e, split["eval_labels"]))
+    assert (right, len(lora) * len(split["eval_labels"])) == (18331, 24040)
+    row = next(x for x in report.section()[2]["README.md"] if x.startswith("| 256 (planned)"))
+    assert row.split("|")[-2].strip().startswith("76.3% ")
+
+
+def test_printed_numbers_come_from_exact_counts(committed):
+    """Every accuracy and gap of the levels and sizes tables, recomputed here as a fraction and rounded half up."""
+    from fractions import Fraction
+
+    from label_budget import report
+
+    def one_decimal(x: Fraction) -> str:
+        n = int(abs(x) * 1000 + Fraction(1, 2))
+        return f"{'-' if x < 0 and n else ''}{n // 10}.{n % 10}"
+
+    analyze, (split, runs, slices) = committed
+    acc = {}
+    for s in ("tfidf", "embed", "lora"):
+        for n in (64, 128, 256, 512):
+            e = [r["eval"] for r in runs if (r["system"], r["n"]) == (s, n)]
+            acc[s, n] = Fraction(sum(a == b for x in e for a, b in zip(x, split["eval_labels"])), sum(map(len, e)))
+    s = analyze.summarize(split, runs, slices)
+    for line, n in zip(report.levels_table(s)[2:], (64, 128, 256, 512)):
+        assert [c.split("%")[0].strip() for c in line.split("|")[3:6]] == [one_decimal(acc[k, n]) for k in report.ORDER]
+    for line, n in zip(report.sizes_table(s)[2:], (64, 128, 512)):
+        got = [c.split("(")[0].strip().lstrip("+") for c in line.split("|")[2:4]]
+        assert got == [one_decimal(acc["lora", n] - acc[o, n]) for o in ("tfidf", "embed")]
 
 
 def test_verdict_follows_the_plan():

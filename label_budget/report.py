@@ -6,6 +6,7 @@ reproduce.py --check compares both with the committed pages.
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import statistics
@@ -17,6 +18,12 @@ from label_budget.analyze import DRAWS, GAP, NAMES, PRIMARY_N, RES, SYSTEMS
 ORDER = ("tfidf", "embed", "lora")  # cheapest first
 COLOR = {"lora": "#257de0", "embed": "#f47230", "tfidf": "#1c7a50"}  # checked for colour-blind separation
 INK, INK_2, GRID, BAND = "#191919", "#555555", "#e3e3e3", "#f1f1f1"
+
+
+@functools.lru_cache(maxsize=1)
+def current() -> dict:
+    """The unrounded results. Pages are formatted from these, never from numbers that were rounded before."""
+    return analyze.summarize(*analyze.read())
 
 
 def pct(x: float) -> str:
@@ -102,17 +109,21 @@ def section() -> tuple[list[str], list[str], dict[str, list[str]]]:
     problems = analyze.validate(split, runs, slices)
     if problems:
         return ["Label-budget study: the committed files are not valid"], problems, {}
-    s = analyze.summarize(split, runs, slices)
+    s = current()
     if analyze.render(s) != (RES / "summary.json").read_text(encoding="utf-8"):
         problems.append("results/label-budget/summary.json differs from what the predictions give")
     readme = primary_table(s) + levels_table(s) + cost_table(s)
-    detail = sizes_table(s) + looks_table(s) + slices_table(s)
+    w = s["without_shared_messages_after_scoring"]
+    detail = sizes_table(s) + looks_table(s) + slices_table(s) + [
+        f"{gap(w['tfidf'])} points over TF-IDF and {gap(w['embed'])} over embeddings"]
     for o in ("tfidf", "embed"):
         c = s["primary"][o]
         readme.append(f"{100 * c['diff']:+.1f} points (97.5% interval {100 * c['low']:+.1f} to {100 * c['high']:+.1f})")
     e = s["enron_second_look"]
     if "tfidf" in e:
         readme.append(f"{100 * e['tfidf']['diff']:+.1f} and {100 * e['embed']['diff']:+.1f} points")
+    e = s["embed_minus_tfidf_exploratory"]
+    readme.append(f"{100 * e['diff']:+.1f} points (97.5% interval {100 * e['low']:+.1f} to {100 * e['high']:+.1f})")
     lines = [f"Label-budget study: {s['eval_rows']:,} evaluation sentences, {len(runs)} runs", ""]
     for table in (primary_table, levels_table, cost_table, sizes_table, looks_table, slices_table):
         lines += table(s) + [""]
@@ -213,8 +224,7 @@ def render_figure(s: dict, runs: list[dict], gold: str) -> str:
 
 def figure(out: Path) -> None:
     split, runs, _ = analyze.read()
-    s = json.loads((RES / "summary.json").read_text(encoding="utf-8"))
-    out.write_text(render_figure(s, runs, split["eval_labels"]), encoding="utf-8", newline="\n")
+    out.write_text(render_figure(current(), runs, split["eval_labels"]), encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

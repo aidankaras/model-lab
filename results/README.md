@@ -6,6 +6,7 @@
 |---|---|
 | `runs.jsonl` | One line per trained model: chosen setting, the six settings tried with their scores, raw times, and its predictions as a 0/1 string in the order of `split.json`. |
 | `split.json` | Row numbers of the training and evaluation sides, labels, groups that stay together, and which rows were found in the Enron archive. |
+| `shared-rows.json` | Rows the split did not link to their Enron messages, and rows that share a message with the other side. |
 | `slices.json` | Slice codes of the evaluation rows. |
 | `blind-labels.json` | 100 labels by one AI reader who did not see the dataset's labels. |
 | `bench-*.json` | Raw single-sentence times, memory and sizes per system. |
@@ -21,7 +22,7 @@ Experiment IDs: `e` = model-comparison experiment, `t` = tooling test. Letters a
 
 | File | What it is |
 |---|---|
-| `email-triage/lora-triage.json` | Email triage study: regex rules vs TF-IDF + logistic regression vs zero-shot 1.5B vs LoRA-tuned 0.5B on 150 hand-labeled emails, with bootstrap CIs and McNemar tests. |
+| `email-triage/lora-triage.json` | Email triage study: regex rules vs TF-IDF + logistic regression vs zero-shot 1.5B vs LoRA-tuned 0.5B on 150 hand-labeled threads, with bootstrap CIs and McNemar tests. |
 | `e01-e05-batch.json` | Five quick studies: cheap main-model shootout (E01), is a premium advisor model worth it (E02), compression fidelity on an 11k-word corpus (E03), free-model availability check (E04), verbosity tax derived from token counts (E05). |
 | `e01b-session-benchmark.json` | 10 tasks mined from real assistant sessions, no tools. Scores honesty (fabrication) more than capability. |
 | `e06a-goal-routing.json` | Router test A: can a cheap model assign 12 real goals to the right worker role? Per-model match counts, one batch each. |

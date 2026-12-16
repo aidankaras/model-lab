@@ -3,6 +3,7 @@
 Usage:
   python -m label_budget.data download            fetch the two text files into data/label-budget/ (git-ignored)
   python -m label_budget.data split [MATCH.json]  rebuild results/label-budget/split.json (needs scikit-learn)
+  python -m label_budget.data shared MATCH.json   list the rows that share a message with the other side all the same
 
 The text stays out of this repository because it names real people. Committed files refer to a sentence by its
 row number in the original file. MATCH.json is written by label_budget.match_enron (sentence -> archive messages).
@@ -141,6 +142,24 @@ def build_split(match_path: str | None) -> dict:
     }
 
 
+def shared_rows(split: dict, hits: dict[str, list]) -> dict:
+    """Rows found in too many archive files to be linked, and rows with a message in common across the split."""
+    side = {r: "train" for r in split["train"]} | {r: "eval" for r in split["eval"]}
+    files = {int(k.split(":")[1]): {m for m, _ in v} for k, v in hits.items() if k.startswith("train:")}
+    files = {r: f for r, f in files.items() if r in side}
+    seen: dict[str, set[str]] = {}
+    for r, f in files.items():
+        for m in f:
+            seen.setdefault(m, set()).add(side[r])
+    both = sorted(r for r, f in files.items() if any(len(seen[m]) == 2 for m in f))
+    return {
+        "what": f"Pool rows. not_linked: found in more than {MAX_COPIES} archive files, so the split did not link their "
+                "messages. shared_*: rows with an archive message in common with a row on the other side.",
+        "not_linked": sorted(r for r, f in files.items() if len(f) > MAX_COPIES),
+        "shared_train": [r for r in both if side[r] == "train"], "shared_eval": [r for r in both if side[r] == "eval"],
+    }
+
+
 def compact(d: dict) -> str:
     """JSON with one key per line, so diffs stay readable and long id lists stay short."""
     return "{\n" + ",\n".join(f"  {json.dumps(k)}: {json.dumps(v)}" for k, v in d.items()) + "\n}\n"
@@ -159,6 +178,10 @@ def main(argv: list[str]) -> None:
         print(f"train {len(d['train'])}, eval {len(d['eval'])}, eval positive {d['eval_labels'].count('1')}, "
               f"eval found in Enron {d['eval_in_enron'].count('1')}, dropped {len(d['dropped_near_public_test'])}, "
               f"groups {len(sizes)}, largest {max(sizes.values())}")
+    elif argv[:1] == ["shared"] and len(argv) == 2:
+        d = shared_rows(json.loads(SPLIT.read_text(encoding="utf-8")), json.loads(Path(argv[1]).read_text())["hits"])
+        SPLIT.with_name("shared-rows.json").write_text(compact(d), encoding="utf-8", newline="\n")
+        print({k: len(v) for k, v in d.items() if k != "what"})
     else:
         raise SystemExit(__doc__)
 

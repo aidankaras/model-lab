@@ -5,7 +5,7 @@
 
 **You can label 256 sentences. Is it better to fine-tune a small LLM on them or to fit a logistic regression?**
 
-On public email sentences, a LoRA fine-tune of Qwen2.5-0.5B beat TF-IDF + logistic regression by +4.9 points (97.5% interval +2.7 to +7.0). But a logistic regression on the same model's frozen embeddings came within a point: LoRA's lead there was +0.8 points (97.5% interval -0.6 to +2.3). That whole interval is below 4 points, the smallest gap that was set in advance as worth having.
+On public email sentences, a LoRA fine-tune of Qwen2.5-0.5B beat TF-IDF + logistic regression by +4.9 points (97.5% interval +2.7 to +7.0). But a logistic regression on the same model's frozen embeddings came within a point: LoRA's lead there was +0.8 points (97.5% interval -0.6 to +2.3). That whole interval is below 4 points, the smallest gap set in advance as worth having. The 4 points are a judgement: a gain of one or two would not pay for the heavier setup. Some of the labels are [disputed](#how-far-to-trust-this).
 
 ![Left: accuracy of three systems at 64, 128, 256 and 512 labels. Right: LoRA minus each alternative at 256 labels with 97.5% intervals. The gap to TF-IDF is above zero; the gap to frozen embeddings includes zero and stays below 4 points.](docs/label-budget.svg)
 
@@ -26,7 +26,7 @@ All labels count. The 256 include the ones used to choose settings: each system 
 
 "Size open" means LoRA is better than TF-IDF, but the interval doesn't settle whether the gain reaches 4 points.
 
-A planned second look at the 1,481 sentences found in the Enron mail archive gives the same reading: +4.7 and +0.4 points.
+A planned second look at the 1,481 sentences found in the Enron mail archive gives the same reading: +4.7 and +0.5 points.
 
 ## Accuracy at each budget
 
@@ -34,7 +34,7 @@ A planned second look at the 1,481 sentences found in the Enron mail archive giv
 |---|---|---|---|---|
 | 64 | 5 | 63.8% (F1 0.64) | 70.3% (F1 0.69) | 67.9% (F1 0.70) |
 | 128 | 5 | 67.7% (F1 0.67) | 73.1% (F1 0.72) | 72.8% (F1 0.71) |
-| 256 (planned) | 10 | 71.4% (F1 0.70) | 75.4% (F1 0.74) | 76.2% (F1 0.75) |
+| 256 (planned) | 10 | 71.4% (F1 0.70) | 75.4% (F1 0.74) | 76.3% (F1 0.75) |
 | 512 | 3 | 75.3% (F1 0.74) | 78.8% (F1 0.77) | 80.2% (F1 0.80) |
 
 Always giving the larger class scores 53.4%. Only the 256 row was planned; the others are exploratory and can't show where two curves cross.
@@ -44,14 +44,14 @@ Always giving the larger class scores 53.4%. Only the 256 row was planned; the o
 | | TF-IDF + logistic regression | Embeddings + logistic regression | LoRA fine-tune |
 |---|---|---|---|
 | Training once on 256 sentences | 0.12 s | 34 s, nearly all embedding | 4.5 min |
-| Trying six settings, then training | 0.30 s | 0.19 s once embedded | 17.2 min |
+| Trying six settings, then training | 0.30 s | 0.18 s once embedded | 17.2 min |
 | One sentence, median / 95th percentile | 1.0 / 1.8 ms | 128.5 / 185.7 ms | 124.9 / 183.0 ms |
 | Peak memory | 183 MB | 2.6 GB | 5.6 GB |
 | Size on disk | 290 KB | 30 KB + 1.0 GB base model | 9 MB + 1.0 GB base model |
 
 Measured on one laptop CPU (AMD Ryzen AI 7 350, 8 threads, no GPU). The six-settings row is the median from the overnight run. Embeddings ran in 32-bit and LoRA in 16-bit arithmetic, so compare their times per sentence loosely.
 
-On this task, frozen embeddings kept most of the accuracy gain without fine-tuning. They still need the 1 GB model for every prediction. TF-IDF is about 120 times faster per sentence.
+Exploratory, not in the plan: the embeddings scored +4.0 points (97.5% interval +2.0 to +6.0) above TF-IDF without any fine-tuning. They still need the 1 GB model for every prediction. TF-IDF is about 120 times faster per sentence.
 
 ## Where they fail
 
@@ -59,9 +59,13 @@ Exploratory. When a sentence has an explicit cue such as "please" or "can you", 
 
 ## How far to trust this
 
-- **The labels are doubtful in places.** The dataset doesn't say who made them. One AI reader labeled 100 sentences blind, half labeled yes and half no, and disagreed with 17 (95% interval 11 to 26%). Because that sample was balanced, 17% is not the error rate of the whole set. If the errors are random, they shrink measured gaps. That makes the lead over TF-IDF more credible and the missing lead over embeddings less certain.
+- **The labels are doubtful in places.** The dataset doesn't say who made them. One AI reader labeled 100 sentences blind, half labeled yes and half no, and disagreed with 17 (95% interval 11 to 26%). Because that sample was balanced, 17% is not the error rate of the whole set. Random errors would shrink measured gaps, so the lead over TF-IDF would be safer and the missing lead over embeddings less certain. These may not be random: in 12 of the 17 the dataset says yes and the reader no, in 5 the reverse.
 - **One dataset, one base model, one LoRA recipe.** A larger model, a GPU budget or another task could change the answer.
+- **LoRA may have wanted more training.** In 5 of 10 draws it picked 6 epochs, the most on offer.
+- **An early probe came before the settings.** It scored the two baselines on the dataset's own 992-row test file, and the settings grid was fixed after that.
+- **The interval covers new draws from the same 1,200 training rows**, not a new dataset.
 - **The source is mixed.** 2,246 of the 3,657 sentences in the file were found in the Enron archive. The others include mail from after 2010.
+- **Some message context crosses the split.** Sentences found in more than 10 archive files were not linked to their messages, so at least 57 of the 3,604 rows share a message with a row on the other side ([details](docs/label-budget-details.md#how-the-numbers-are-made)).
 - **Pretraining overlap is possible.** Qwen may have seen Enron mail or this dataset. That would help both Qwen systems.
 - **The plan's date is only a commit date.** No outside registry holds it.
 

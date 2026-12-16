@@ -73,25 +73,26 @@ def verdict(lo: float, hi: float) -> str:
     return "no gain that matters" if hi < GAP else "undecided"
 
 
-def compare(preds: dict, n: int, other: str, gold: np.ndarray, groups: list[int], keep: np.ndarray) -> dict:
-    a = [p[keep] for p in preds["lora", n]]
+def compare(preds: dict, n: int, other: str, gold: np.ndarray, groups: list[int], keep: np.ndarray,
+            system: str = "lora") -> dict:
+    """system minus other, unrounded: pages round once, when a number is printed."""
+    a = [p[keep] for p in preds[system, n]]
     b = [p[keep] for p in preds[other, n]]
     diff = stats.paired_matrix(a, b, gold[keep])
     mean, lo, hi = stats.two_way_bootstrap(diff, [g for g, k in zip(groups, keep) if k], LEVEL)
-    return {"diff": round(mean, 4), "low": round(lo, 4), "high": round(hi, 4), "verdict": verdict(lo, hi),
-            "only_lora_right": round(float((diff == 1).sum(0).mean()), 1),
-            "only_other_right": round(float((diff == -1).sum(0).mean()), 1)}
+    return {"diff": mean, "low": lo, "high": hi, "verdict": verdict(lo, hi),
+            f"only_{system}_right": float((diff == 1).sum(0).mean()),
+            "only_other_right": float((diff == -1).sum(0).mean())}
 
 
 def level_row(preds: list[np.ndarray], gold: np.ndarray, keep: np.ndarray) -> dict:
     acc = [stats.accuracy(p[keep], gold[keep]) for p in preds]
     f = [stats.f1(p[keep], gold[keep]) for p in preds]
-    return {"acc": round(float(np.mean(acc)), 4), "acc_min": round(min(acc), 4), "acc_max": round(max(acc), 4),
-            "f1": round(float(np.mean(f)), 4)}
+    return {"acc": float(np.mean(acc)), "acc_min": min(acc), "acc_max": max(acc), "f1": float(np.mean(f))}
 
 
 def majority(gold: np.ndarray) -> float:
-    return round(max(float(gold.mean()), 1 - float(gold.mean())), 4)
+    return max(float(gold.mean()), 1 - float(gold.mean()))
 
 
 def summarize(split: dict, runs: list[dict], slices: dict) -> dict:
@@ -109,8 +110,8 @@ def summarize(split: dict, runs: list[dict], slices: dict) -> dict:
                  "gap_that_matters": GAP, "interval_level": LEVEL}
     out["levels"] = {str(n): {s: level_row(preds[s, n], gold, every) for s in SYSTEMS} for n in DRAWS}
     out["primary"] = {o: compare(preds, PRIMARY_N, o, gold, groups, every) for o in ("tfidf", "embed")}
-    out["embed_minus_tfidf_exploratory"] = round(
-        out["levels"][str(PRIMARY_N)]["embed"]["acc"] - out["levels"][str(PRIMARY_N)]["tfidf"]["acc"], 4)
+    e = compare(preds, PRIMARY_N, "tfidf", gold, groups, every, system="embed")  # not in the plan, so no verdict
+    out["embed_minus_tfidf_exploratory"] = {k: e[k] for k in ("diff", "low", "high")}
     out["other_sizes_exploratory"] = {
         str(n): {o: compare(preds, n, o, gold, groups, every) for o in ("tfidf", "embed")} for n in DRAWS if n != PRIMARY_N}
     if int(enron.sum()) >= SECOND_LOOK_MIN:
@@ -120,6 +121,10 @@ def summarize(split: dict, runs: list[dict], slices: dict) -> dict:
             **{o: compare(preds, PRIMARY_N, o, gold, groups, enron) for o in ("tfidf", "embed")}}
     else:
         out["enron_second_look"] = {"rows": int(enron.sum()), "skipped": f"fewer than {SECOND_LOOK_MIN} rows"}
+    shared = json.loads((RES / "shared-rows.json").read_text(encoding="utf-8"))
+    apart = np.array([r not in set(shared["shared_eval"]) for r in split["eval"]])
+    out["without_shared_messages_after_scoring"] = {
+        "rows": int(apart.sum()), **{o: compare(preds, PRIMARY_N, o, gold, groups, apart) for o in ("tfidf", "embed")}}
     t_every = np.ones(len(test_gold), dtype=bool)
     out["public_test_exploratory"] = {
         "rows": len(test_gold), "majority": majority(test_gold),
@@ -131,12 +136,12 @@ def summarize(split: dict, runs: list[dict], slices: dict) -> dict:
             keep = np.array([c == str(value) for c in marks])
             row = {s: level_row(preds[s, PRIMARY_N], gold, keep)["acc"] for s in SYSTEMS}
             out["slices_exploratory"][f"{name}: {label}"] = {
-                "rows": int(keep.sum()), "labeled_1": round(float(gold[keep].mean()), 3), **row,
+                "rows": int(keep.sum()), "labeled_1": float(gold[keep].mean()), **row,
                 **{f"minus_{o}": {k: c[k] for k in ("diff", "low", "high")}
                    for o in ("tfidf", "embed") for c in [compare(preds, PRIMARY_N, o, gold, groups, keep)]}}
     wrong = np.stack([np.stack(preds[s, PRIMARY_N]) != gold for s in SYSTEMS]).mean(1)  # systems x sentences
     out["all_systems_mostly_wrong"] = int((wrong > 0.5).all(0).sum())
-    out["time_s"] = {s: {str(n): {k: round(float(np.median([r[k] for r in runs if (r["system"], r["n"]) == (s, n)])), 2)
+    out["time_s"] = {s: {str(n): {k: float(np.median([r[k] for r in runs if (r["system"], r["n"]) == (s, n)]))
                                   for k in ("tune_s", "fit_s")} for n in DRAWS} for s in SYSTEMS}
     return out
 
@@ -151,8 +156,15 @@ def collect(folder: str) -> None:
     print(len(runs), "runs written to runs.jsonl,", len(pilot), "to pilot.jsonl")
 
 
+def ten_decimals(x):
+    """Enough digits to lose nothing on a page, few enough to be the same on every platform."""
+    if isinstance(x, dict):
+        return {k: ten_decimals(v) for k, v in x.items()}
+    return round(x, 10) if isinstance(x, float) else x
+
+
 def render(summary: dict) -> str:
-    return json.dumps(summary, indent=1) + "\n"
+    return json.dumps(ten_decimals(summary), indent=1) + "\n"
 
 
 def main(argv: list[str]) -> int:
