@@ -1,4 +1,4 @@
-"""The README's headline numbers, the figures and the result files must agree (reproduce.py --check)."""
+"""The pages, the figures and the result files must agree (reproduce.py --check)."""
 import json
 import shutil
 import sys
@@ -46,7 +46,7 @@ def test_reproduce_check_passes(capsys):
     assert reproduce.main(["--check"]) == 0, capsys.readouterr().out
 
 
-# --check must also fail when the README, a figure or a result file disagrees.
+# --check must also fail when a page, a figure or a result file disagrees.
 
 @pytest.fixture
 def repo_copy(tmp_path, monkeypatch):
@@ -61,25 +61,38 @@ def repo_copy(tmp_path, monkeypatch):
 
 
 def test_check_fails_on_a_changed_readme_number(repo_copy, capsys):
+    from label_budget import report
+
     reproduce, tmp = repo_copy
+    row = report.section()[2]["README.md"][2]  # the LoRA against TF-IDF row
     readme = tmp / "README.md"
     text = readme.read_text(encoding="utf-8")
-    old = "+2.0 points (95% CI -4.8 to +8.8"
-    assert old in text
-    readme.write_text(text.replace(old, "+3.0 points (95% CI -4.8 to +8.8"), encoding="utf-8")
+    assert row in text
+    readme.write_text(text.replace(row, row.replace("(", "(9", 1)), encoding="utf-8")
     assert reproduce.main(["--check"]) == 1
     assert "README.md is missing" in capsys.readouterr().out
 
 
-def test_check_fails_on_a_changed_other_experiments_number(repo_copy, capsys):
+def test_check_fails_on_a_changed_number_of_the_private_study(repo_copy, capsys):
     reproduce, tmp = repo_copy
-    readme = tmp / "README.md"
-    text = readme.read_text(encoding="utf-8")
+    page = tmp / "docs" / "private-inbox-study.md"
+    text = page.read_text(encoding="utf-8")
+    old = "+2.0 points (95% CI -4.8 to +8.8"
+    assert old in text
+    page.write_text(text.replace(old, "+3.0 points (95% CI -4.8 to +8.8"), encoding="utf-8")
+    assert reproduce.main(["--check"]) == 1
+    assert "private-inbox-study.md is missing" in capsys.readouterr().out
+
+
+def test_check_fails_on_a_changed_number_of_a_small_trial(repo_copy, capsys):
+    reproduce, tmp = repo_copy
+    page = tmp / "docs" / "grader-study.md"
+    text = page.read_text(encoding="utf-8")
     old = "saved only 21% and 35% of input cost"
     assert old in text
-    readme.write_text(text.replace(old, "saved only 21% and 36% of input cost"), encoding="utf-8")
+    page.write_text(text.replace(old, "saved only 21% and 36% of input cost"), encoding="utf-8")
     assert reproduce.main(["--check"]) == 1
-    assert "README.md is missing: saved only 21% and 35%" in capsys.readouterr().out
+    assert "aching saved only 21% and 35%" in capsys.readouterr().out
 
 
 def test_check_fails_on_a_changed_figure(repo_copy, capsys):

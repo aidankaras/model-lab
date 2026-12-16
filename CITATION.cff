@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
-title: "Model Lab"
-abstract: "An email-triage study comparing a LoRA fine-tune of a small language model with TF-IDF, rule and zero-shot baselines, and cost-per-passed-task comparisons of low-cost LLMs with a check of how much the LLM grader changes the ranking."
+title: "Model Lab: fine-tuned LLM vs simple baselines at a fixed labeling budget"
+abstract: "A planned comparison of a LoRA fine-tune of Qwen2.5-0.5B with logistic regression on TF-IDF features and on frozen embeddings, on public email sentences, with every label counted in the budget. Predictions, split and code are included."
 type: software
 authors:
   - family-names: Karas
@@ -10,4 +10,4 @@ authors:
 repository-code: "https://github.com/aidankaras/model-lab"
 license: MIT
 version: 1.1.0
-keywords: [llm-evaluation, llm-as-a-judge, lora, fine-tuning, text-classification, baselines]
+keywords: [text-classification, lora, fine-tuning, baselines, small-data, evaluation]

@@ -1,28 +1,18 @@
-"""Check the README's tables and headline numbers against the committed result files, and recompute those that
-can be derived from them. Offline, a few seconds, no API keys.
+"""Rebuild every headline number, table and figure from the committed files. Offline, under a minute, no API key.
 
 Usage: python reproduce.py [--check]
 
-Recomputed: accuracy, precision, recall and F1 (from the confusion counts), the paired accuracy differences,
-pass totals, cost per pass, grader spread, recorded spend, and in the "Other experiments" table the E06b mean
-accuracies and miss counts and the E07 caching savings and price ratio. Read as stored and only checked as text
-in the README: bootstrap intervals, McNemar p-values, latencies, training times, per-cell pass counts (including
-the majority-of-3 counts), and the E06a and E01b scores.
+1. Label-budget study (README.md): checks the split and the predictions, recomputes results/label-budget/summary.json
+   from them, builds the README tables and the figure.
+2. Private inbox study (docs/private-inbox-study.md): its per-thread predictions are private, so only what follows
+   from the stored counts is recomputed (accuracy, precision, recall, F1, the paired difference). Bootstrap intervals,
+   McNemar p-values, latencies and training times are read as stored.
+3. Grader study (docs/grader-study.md): totals, cost per pass, spread and the derived numbers of the smaller trials,
+   from stored pass counts.
+4. A run of the TF-IDF baseline on 20 synthetic emails.
 
-1. Email triage: recomputes accuracy, precision, recall and F1 from the confusion counts in
-   results/email-triage/lora-triage.json and prints them with the stored intervals and McNemar p-values.
-   The per-email predictions are private, so the paired accuracy difference is derived: the stored accuracies
-   and exact McNemar p-value admit exactly one split of discordant emails, and the difference and its 95%
-   interval follow from that split (email_triage.metrics.acc_diff_ci).
-2. Model comparison: the effort-ladder table and the per-grader table (modellab.rollup), and the numbers in
-   the "Other experiments" rows for E06a, E06b, E01b and E07.
-3. Figures: renders docs/email-triage.svg (without the stale zero-shot row) and docs/grader-passes.svg.
-4. Fixture demo: runs the TF-IDF baseline and the results assembly on 20 synthetic emails
-   (tests/fixtures; needs scikit-learn from the dev group).
-
-With --check it exits non-zero if a recomputed number disagrees with the results file, a figure differs
-from the committed one, or a headline line is missing from README.md. The README check is a substring match:
-it catches a missing number, not a contradicting stale number elsewhere in the text. CI runs it that way.
+With --check it exits non-zero if a recomputed number or figure differs from the committed one, or a table row or
+headline number is missing from its page. The page check is a text match: a stale number in another sentence passes.
 """
 from __future__ import annotations
 
@@ -33,6 +23,7 @@ from pathlib import Path
 
 from email_triage import chart as email_chart
 from email_triage.metrics import acc_diff_ci, discordant_splits, prf
+from label_budget import report
 from modellab import chart as grader_chart
 from modellab import rollup
 
@@ -132,7 +123,7 @@ def model_section() -> tuple[list[str], list[str]]:
     must.append(", ".join(f"{rollup.short_name(k)} " + "/".join(str(v[lv]) for lv in rollup.LEVELS)
                           for k, v in per_level.items()))
     spend = f"${rollup.recorded_spend(str(RESULTS)):.2f}"
-    must.append(f"Recorded spend across all result files is {spend}")
+    must.append(f"ecorded spend across all result files is {spend}")
     lines += ["", f"Recorded spend across result files: {spend}"]
     return lines, must
 
@@ -185,7 +176,7 @@ def other_section() -> tuple[list[str], list[str], list[str]]:
         if round(saved[-1], 2) != stored:
             problems.append(f"E07 session {s}: input cost saved recomputed {saved[-1]:.4f}, the file says {stored}")
     ratio = price["input"] / price["cached"]
-    caching = (f"saved only {saved[0]:.0%} and {saved[1]:.0%} of input cost, because cached input on glm is only "
+    caching = (f"aching saved only {saved[0]:.0%} and {saved[1]:.0%} of input cost, because cached input on glm is only "
                f"about {ratio:.1f}x cheaper than fresh input ({cache['cache_ratio']['deepseek-v4.1-flash']}x on "
                "deepseek, not run)")
 
@@ -197,7 +188,8 @@ def figures(out_dir: Path) -> list[str]:
     problems = []
     email_chart.main(str(EMAIL), str(out_dir / "email-triage.svg"))
     grader_chart.main(str(RESULTS), str(out_dir / "grader-passes.svg"))
-    for name in ("email-triage.svg", "grader-passes.svg"):
+    report.figure(out_dir / "label-budget.svg")
+    for name in ("label-budget.svg", "email-triage.svg", "grader-passes.svg"):
         if (out_dir / name).read_bytes() != (ROOT / "docs" / name).read_bytes().replace(b"\r\n", b"\n"):
             problems.append(f"docs/{name} differs from what the code renders from results/")
     return problems
@@ -218,22 +210,26 @@ def main(argv: list[str]) -> int:
     model_lines, model_must = model_section()
     other_lines, other_problems, other_must = other_section()
     problems += other_problems
-    model_must += other_must
-    print("\n".join(email_lines + [""] + model_lines + other_lines))
+    budget_lines, budget_problems, budget_must = report.section()
+    problems += budget_problems
+    print("\n".join(budget_lines + [""] + email_lines + [""] + model_lines + other_lines))
     with tempfile.TemporaryDirectory() as tmp:
         figure_problems = figures(Path(tmp))
         problems += figure_problems
         print("\nFigures re-rendered from results/:", "identical to docs/" if not figure_problems else "DIFFERENT")
         print("\nFixture demo (20 synthetic emails, TF-IDF baseline):")
         problems += fixture_demo(Path(tmp))
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    missing = [s for s in must + model_must if s not in readme]
-    problems += [f"README.md is missing: {s}" for s in missing]
-    print("\nREADME tables and headline numbers:", "all present" if not missing else f"{len(missing)} missing")
+    missing = []
+    for page, strings in (*budget_must.items(), ("docs/private-inbox-study.md", must),
+                          ("docs/grader-study.md", model_must + other_must)):
+        text = (ROOT / page).read_text(encoding="utf-8")
+        missing += [f"{page} is missing: {s}" for s in strings if s not in text]
+    problems += missing
+    print("\nTables and headline numbers on the pages:", f"{len(missing)} missing" if missing else "all present")
     for p in problems:
         print("PROBLEM:", p)
     if not problems:
-        print("\nEvery checked README number matches the committed files.")
+        print("\nEvery checked number matches the committed files.")
     return 1 if (check and problems) else 0
 
 

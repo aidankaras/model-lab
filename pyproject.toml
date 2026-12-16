@@ -5,14 +5,14 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "model-lab"
 version = "1.1.0"
-description = "Email-triage study (LoRA fine-tune vs TF-IDF vs rules vs zero-shot) and cost-per-passed-task LLM comparisons with a grader-sensitivity check"
+description = "With N labels in total, does fine-tuning a 0.5B model beat logistic regression? A planned comparison on public email sentences"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
-dependencies = []  # the scoring, metrics and chart code is pure stdlib
+dependencies = []  # everything needed to check the results is in the dev group
 
 [dependency-groups]
-# Locked in uv.lock; `uv sync` installs these. The TF-IDF baseline test needs scikit-learn.
+# Locked in uv.lock; `uv sync` installs these. numpy comes with scikit-learn and computes the intervals.
 # The training stack (torch, transformers, peft) is in requirements-train.txt and is not needed to reproduce.
 dev = [
     "pytest==9.2.0",
@@ -24,7 +24,7 @@ dev = [
 ]
 
 [tool.setuptools]
-packages = ["modellab", "email_triage"]
+packages = ["label_budget", "modellab", "email_triage"]
 
 [tool.ruff]
 line-length = 120

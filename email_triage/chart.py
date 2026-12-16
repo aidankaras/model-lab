@@ -61,7 +61,7 @@ def render(results: dict) -> str:
         f'font-family="sans-serif" font-size="12" fill="{INK}">',
         f'<rect width="{w}" height="{h}" fill="white"/>',
         f'<text x="20" y="22" font-size="15" font-weight="bold">'
-        f'Email triage: accuracy and F1 on {results["test_n"]} held-out, hand-labeled emails</text>',
+        f'Private inbox: accuracy and F1 on {results["test_n"]} held-out, hand-labeled threads</text>',
         f'<text x="20" y="41" fill="{INK_2}">{pos} of {results["test_n"]} are important. Whiskers: 95% bootstrap '
         f'interval. Dashed line: always answering "{cls}".</text>',
     ]

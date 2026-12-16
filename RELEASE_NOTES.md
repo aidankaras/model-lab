@@ -2,30 +2,21 @@
 
 ## v1.1.0
 
-The first release after the audit of v1.0.0. No experiment was rerun. The result files were renamed and rewritten as plain records in the audit (commit `c532310`: numbers carried over, a few derived fields added, several free-text findings corrected); `results/email-triage/lora-triage.json` only gained a final newline. What changed is what the README claims, how it is checked, and how it reads.
+**New: the label-budget study.** With 256 labels in total, choosing settings included, a LoRA fine-tune of Qwen2.5-0.5B beat TF-IDF + logistic regression by 4.9 points of accuracy (97.5% interval 2.7 to 7.0) on 2,404 public email sentences. Against logistic regression on the same model's frozen embeddings the lead was 0.8 points (-0.6 to 2.3), below the 4 points set in advance as the smallest gap that matters.
 
-**Results, restated**
+- The plan was committed before any evaluation sentence was scored. Changes after the pilot are listed in it.
+- Split, tuning record, predictions and raw timings are in `results/label-budget/`. The sentences are downloaded by hash and not stored.
+- A blind reading of 100 labels by an AI reader disagreed with 17. The README says what that does to the result.
 
-- Email triage: the LoRA-tuned Qwen2.5-0.5B minus TF-IDF accuracy difference is now reported with its interval: +2.0 points (95% CI -4.8 to +8.8; McNemar p = 0.70). v1.0.0 gave only the p-value and called the two "statistically tied".
-- A majority-class row (.527) shows the existing regex filter (.533) is a very low bar.
-- The zero-shot row was scored with an earlier method and needs a rerun on private data. It is no longer in the main table or figure; its numbers and the reason are in a note.
-- The model comparison is now a grader study: five LLM graders scored the same 72 kimi and deepseek answers, and the ranking flips with the grader (gemini-3.7-flash 35 vs 11, claude-sonnet-5.5 18 vs 32). The claim in `grader-robustness.json` that "kimi's apparent lead exists only under lenient graders" did not hold on that file's own rows; `results/README.md` records the correction.
-- "What this does not show" lists the limits: LLM-made training labels never checked against the hand labels, hand-set hyperparameters with no validation split, one LoRA seed, LLM-only grading, kimi's output tokens falling from low to high effort.
+**Changed**
+
+- The README is about this study. The private inbox study and the grader study have their own pages in `docs/`.
+- The private study now gives its interval (+2.0 points, 95% CI -4.8 to +8.8) and its power, says that its data are 413 threads read from Gmail's list view, and no longer uses a zero-shot row that was scored with a wrong rule. v1.0.0 called the two systems "statistically tied".
+- The grader study says what its own table shows: gemini-3.7-flash prefers kimi 35 to 11, claude-sonnet-5.5 prefers deepseek 32 to 18. An earlier sentence said kimi led only under lenient graders.
+- Older result files were renamed and rewritten as plain records in commit `c532310`; their numbers were carried over.
 
 **Checks**
 
-- `reproduce.py` rebuilds the README tables from `results/`, recomputes the derivable numbers, redraws both figures and runs a fixture demo. `--check` fails if a number or figure differs or a table row or headline number is missing from the README (a text match).
-- Tests make `--check` fail on a changed README number, figure and result file.
-- CI on Ubuntu (Python 3.11 to 3.13) and Windows runs ruff, pytest and the check; a second job runs pre-commit and resolves the training and Gmail pins. Dev dependencies are locked in `uv.lock`.
-
-**Reading it**
-
-- The first screen gives what the repo is, the email result with its interval, the figure and one command.
-- Both figures were redrawn to stand alone: the email figure marks the LoRA minus TF-IDF difference and shows training time and latency under each system; the grader figure sorts graders by kimi minus deepseek and writes the gap on each row.
-- A "How it works" section with a diagram and a file map.
-
-**Not in this release**
-
-- The zero-shot rerun and any human check of the LLM graders: both need data that is not in this repo.
+- `reproduce.py --check` validates the split and the predictions, recomputes the summary, compares tables and headline numbers with the pages, and redraws the figures. CI runs it on Linux (Python 3.11 to 3.13) and Windows.
 
 Commits written with an AI coding assistant carry a `Co-Authored-By: Claude` trailer.

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="700" height="316" viewBox="0 0 700 316" font-family="sans-serif" font-size="12" fill="#191919">
 <rect width="700" height="316" fill="white"/>
-<text x="20" y="22" font-size="15" font-weight="bold">Email triage: accuracy and F1 on 150 held-out, hand-labeled emails</text>
+<text x="20" y="22" font-size="15" font-weight="bold">Private inbox: accuracy and F1 on 150 held-out, hand-labeled threads</text>
 <text x="20" y="41" fill="#444444">71 of 150 are important. Whiskers: 95% bootstrap interval. Dashed line: always answering "skip".</text>
 <rect x="20" y="53" width="12" height="12" fill="#257de0"/>
 <text x="37" y="63">Accuracy</text>
