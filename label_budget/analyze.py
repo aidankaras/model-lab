@@ -23,7 +23,7 @@ RES = ROOT / "results" / "label-budget"
 SYSTEMS = ("lora", "embed", "tfidf")
 NAMES = {"lora": "LoRA fine-tune", "embed": "Embeddings + logistic regression", "tfidf": "TF-IDF + logistic regression"}
 PRIMARY_N, GAP, LEVEL = 256, 0.04, 0.975  # PLAN.md: primary size, smallest gap that matters, two comparisons at 97.5%
-DRAWS = {64: 5, 128: 5, 256: 10, 512: 5}
+DRAWS = {64: 5, 128: 5, 256: 10, 512: 3}
 SECOND_LOOK_MIN = 600
 
 
@@ -145,7 +145,10 @@ def collect(folder: str) -> None:
     runs = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(folder).glob("main-*.json"))]
     runs.sort(key=lambda r: (r["n"], SYSTEMS.index(r["system"]), r["draw"]))
     (RES / "runs.jsonl").write_text("".join(json.dumps(r) + "\n" for r in runs), encoding="utf-8", newline="\n")
-    print(len(runs), "runs written to runs.jsonl")
+    pilot = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(Path(folder).glob("pilot-*.json"))]
+    if pilot:  # training-side record behind the power estimate in PLAN.md
+        (RES / "pilot.jsonl").write_text("".join(json.dumps(r) + "\n" for r in pilot), encoding="utf-8", newline="\n")
+    print(len(runs), "runs written to runs.jsonl,", len(pilot), "to pilot.jsonl")
 
 
 def render(summary: dict) -> str:

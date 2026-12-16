@@ -23,7 +23,7 @@ from label_budget import systems as S
 from label_budget.data import SPLIT, load
 
 PLANS = {  # (labels in total, draws); the primary size comes first so it finishes first
-    "main": [(256, 10), (128, 5), (64, 5), (512, 5)],
+    "main": [(256, 10), (128, 5), (64, 5), (512, 3)],
     "pilot": [(256, 4)],
 }
 
@@ -130,6 +130,10 @@ def main(argv: list[str] | None = None) -> None:
     text = {"pool": [t for t, _ in pool], "public-test": [t for t, _ in test]}
     y = [v for _, v in pool]
     group = dict(zip(split["train"], split["train_groups"]))
+    import sklearn.linear_model  # noqa: F401  (import and embedding time stay out of the recorded times)
+    import sklearn.pipeline  # noqa: F401
+    for name, t in text.items():
+        embeddings(out, name, t)
     for n, draws in PLANS[a.plan]:
         for d in range(draws):
             for system in ("tfidf", "embed", "lora"):

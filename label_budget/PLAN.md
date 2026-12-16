@@ -44,14 +44,24 @@ The same comparison on the evaluation sentences found in the Enron archive, if t
 
 ## Exploratory, and labeled so
 
-- N = 64, 128 and 512 with five draws each. No claim about where curves cross.
+- N = 64 and 128 with five draws each, and 512 with three. No claim about where curves cross.
 - The dataset's own test file.
 - Slices of the evaluation set at N = 256: length (up to 8 words, 9 to 20, more than 20), question mark or not, an explicit request cue or not (please, can/could/would/will you, let me know, let's), found in Enron or not, and share of words that occur on the training side (below or above the median).
 - Training time, time per sentence, peak memory and size on disk, on one machine.
 
 ## Power
 
-To be filled in from a pilot that uses the training side only, before the main run starts. If power for 4 points is below 70% at N = 256, the primary size moves to one where it is reachable, or the study is called exploratory from its first line. That is decided before the evaluation set is scored.
+From a pilot that uses the training side only: four draws of 256, scored on the 364 training-side sentences that no pilot draw used (`python -m label_budget.pilot_power`). Main design: 2,404 sentences, ten draws, two comparisons.
+
+| True gap (measured points) | LoRA against TF-IDF | LoRA against embeddings |
+|---|---|---|
+| 2 | 71% | 87% |
+| 3 | 97% | over 99% |
+| 4 | over 99% | over 99% |
+
+Four draws say little about how much the gap moves from draw to draw; the estimate for that part came out as zero, which is surely too low. If the gap really moved by 3 points (standard deviation) between draws, power for a 4 point gap would be about 80%. That is above the 70% bar, so N = 256 stays the primary size.
+
+In the pilot LoRA was 0.0 to 4.1 points above TF-IDF and between 2.5 below and 0.8 above embeddings, per draw. These are small samples from the training side and are not a result.
 
 ## Limits known in advance
 
@@ -62,4 +72,4 @@ To be filled in from a pilot that uses the training side only, before the main r
 
 ## Changes after the first commit
 
-None yet.
+- After the pilot, before any evaluation sentence was scored: power filled in; draws at 512 cut from five to three, because one LoRA point took 22 to 65 minutes on a busy laptop and the whole run was to stay near 12 hours.
