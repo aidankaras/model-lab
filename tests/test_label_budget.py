@@ -47,6 +47,9 @@ def test_shared_rows_finds_messages_on_both_sides():
     many = [[f"f{i}", ""] for i in range(11)]
     d = data.shared_rows(split, {"train:1": many, "train:3": [["f5", ""]], "train:4": [["g", ""]], "test:2": many})
     assert (d["not_linked"], d["shared_train"], d["shared_eval"]) == ([1], [1], [3])
+    d = data.shared_rows(split, {"train:1": [["a", "lunch"]], "train:2": [["b", "fyi"]], "train:3": [["c", "lunch"]],
+                                 "train:4": [["d", "quarterlyreport"]]})
+    assert (d["short_subject"], d["short_subject_shared"]) == ([1, 2, 3], [1, 3])
 
 
 def test_inner_split_is_stratified_and_complete():

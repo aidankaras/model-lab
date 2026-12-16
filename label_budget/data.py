@@ -29,6 +29,7 @@ FILES = {  # local name: (remote name, sha256)
 NEAR = 0.6  # character 4-5-gram cosine above this links two sentences
 TRAIN_ROWS = 1200  # rows kept for training draws; every other clean row is evaluated
 SPLIT_SEED = 20261215
+SUBJECT_KEY = 8  # subjects with fewer letters or digits than this ("fyi", "lunch") do not link messages
 MAX_COPIES = 10  # a sentence found in more archive files than this is boilerplate and does not link messages
 
 
@@ -121,7 +122,7 @@ def build_split(match_path: str | None) -> dict:
             if len(found) > MAX_COPIES:
                 continue
             for msg, subject in found:
-                for k in (f"m:{msg}", f"s:{subject}" if subject and len(subject) >= 8 else None):
+                for k in (f"m:{msg}", f"s:{subject}" if len(subject) >= SUBJECT_KEY else None):
                     if k:
                         links.append((first.setdefault(k, i), i))
     g = groups(len(rows), links)
@@ -152,11 +153,22 @@ def shared_rows(split: dict, hits: dict[str, list]) -> dict:
         for m in f:
             seen.setdefault(m, set()).add(side[r])
     both = sorted(r for r, f in files.items() if any(len(seen[m]) == 2 for m in f))
+    short = {r: {s for _, s in hits[f"train:{r}"] if 0 < len(s) < SUBJECT_KEY}
+             for r, f in files.items() if len(f) <= MAX_COPIES}
+    short = {r: subjects for r, subjects in short.items() if subjects}
+    used: dict[str, set[str]] = {}
+    for r, subjects in short.items():
+        for s in subjects:
+            used.setdefault(s, set()).add(side[r])
     return {
         "what": f"Pool rows. not_linked: found in more than {MAX_COPIES} archive files, so the split did not link their "
-                "messages. shared_*: rows with an archive message in common with a row on the other side.",
+                "messages. shared_*: rows with an archive message in common with a row on the other side. short_subject: "
+                f"other rows with a non-empty subject under {SUBJECT_KEY} letters or digits, which does not link either. "
+                "short_subject_shared: those whose short subject also occurs on the other side.",
         "not_linked": sorted(r for r, f in files.items() if len(f) > MAX_COPIES),
         "shared_train": [r for r in both if side[r] == "train"], "shared_eval": [r for r in both if side[r] == "eval"],
+        "short_subject": sorted(short),
+        "short_subject_shared": sorted(r for r, subjects in short.items() if any(len(used[s]) == 2 for s in subjects)),
     }
 
 
