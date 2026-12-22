@@ -1,6 +1,6 @@
 # The grader study: the winner changed with the grader
 
-A separate, earlier study. Five LLM graders scored the same 72 answers from two models. gemini-3.7-flash passed 35 of 36 for kimi-k2.6 and 11 of 36 for deepseek-v4.1-flash. claude-sonnet-5.5 passed 18 and 32. Neither grader shares a family with either model. No person checked the grades, so nobody knows which grader is closer to right.
+A separate, earlier study. Five LLM graders scored the same 72 answers from two models. gemini-3.7-flash passed 35 of 36 for kimi-k2.6 and 11 of 36 for deepseek-v4.1-flash. claude-sonnet-5.5 passed 18 and 32. Neither grader shares a family with either model. There are no human grades, so the study can't say which grader is closer to right.
 
 ![Passes out of 36 for kimi-k2.6, deepseek-v4.1-flash and glm-5.3-flash under five LLM graders, rows sorted by kimi minus deepseek, from kimi ahead by 24 under gemini-3.7-flash to deepseek ahead by 14 under claude-sonnet-5.5](grader-passes.svg)
 

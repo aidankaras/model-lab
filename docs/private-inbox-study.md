@@ -1,6 +1,6 @@
 # The private inbox study
 
-The study that started this repository: does a LoRA fine-tune sort the author's own mail better than a classic classifier? It found no detectable difference, and it was too small to find a moderate one. That is why the [public study](../README.md) exists.
+Does a LoRA fine-tune sort the author's own mail better than a classic classifier? This study found no detectable difference, and it was too small to find a moderate one. The [label-budget study](../README.md) asks a related question on public data with a larger test set.
 
 **Result.** On 150 held-out threads the fine-tune was right 70.0% of the time and TF-IDF + logistic regression 68.0%: +2.0 points (95% CI -4.8 to +8.8; McNemar p = 0.70).
 
@@ -11,9 +11,9 @@ The study that started this repository: does a LoRA fine-tune sort the author's 
 ## Data
 
 - 413 Gmail threads from one inbox, read from Gmail's list view in a browser: sender, subject and the preview line, no bodies, cut to 600 characters.
-- Test set: the 150 newest, labeled "needs attention" (71) or "skip" (79). The [result file](../results/email-triage/lora-triage.json) from October 2026 says the author labeled them by hand. No labeling record (who, when, how) was kept with it, so nothing here can confirm that.
-- Training set: the 263 older ones, labeled by an LLM from a written rubric, according to the same file. Which LLM: not recorded. No comparison with the test labels is on record.
-- None of it is released. The scripts in `email_triage/` can run the same study on another mailbox; `pull.py` is a Gmail API route to such data and is not how these threads were collected.
+- Test set: the 150 newest, labeled "needs attention" (71) or "skip" (79). The [result file](../results/email-triage/lora-triage.json) records them as labeled by hand by the author.
+- Training set: the 263 older ones, recorded in the same file as labeled by an LLM from a written rubric.
+- None of it is released. The scripts in `email_triage/` can run the same study on another mailbox; `pull.py` fetches such data through the Gmail API instead of the browser.
 
 ## Results
 
@@ -38,18 +38,18 @@ The per-thread predictions are private, so the counts in the second table are de
 
 ## Limits
 
-- One inbox, 150 test threads with one labeler (according to the result file), one training seed.
+- One inbox, 150 test threads, one labeler for the test set, one training seed.
 - Settings (TF-IDF `C=4.0`; LoRA 4 epochs, learning rate 3e-4, rank 16) were set by hand. There was no validation split and no record of how they were picked, so tuning against the test set can't be ruled out.
-- By the same record, training labels came from an LLM and test labels from a person. If the two follow different standards, the training labels are off by an unknown amount, at random or in one direction.
+- The result file is the only record of the labeling. It doesn't name the LLM, and no agreement between the LLM's labels and the test labels was recorded. If the two follow different standards, the training labels are off by an unknown amount, at random or in one direction.
 - Library versions of that run were not recorded.
 
-## A row that should not be used
+## Excluded: the zero-shot result
 
-The same run scored a zero-shot Qwen2.5-1.5B-Instruct with a rule that compared only the first sub-token of "IMPORTANT" and "SKIP". The rule was wrong and has been replaced in `triage_binary.py`, but the private threads were not scored again. The stored numbers stay here for the record and support no conclusion:
+A zero-shot Qwen2.5-1.5B-Instruct was scored in the same run with a rule that compared only the first sub-token of "IMPORTANT" and "SKIP", which is not a valid comparison. `triage_binary.py` now compares the full labels, but the private threads were not scored again. The stored numbers support no conclusion:
 
 | System | Acc (95% CI) | Precision | Recall | F1 (95% CI) | p50 / p95 latency |
 |---|---|---|---|---|---|
-| Zero-shot Qwen2.5-1.5B-Instruct (old scoring) | .447 (.367-.527) | .458 | .915 | .610 (.530-.682) | 1561 / 2076 ms |
+| Zero-shot Qwen2.5-1.5B-Instruct (excluded) | .447 (.367-.527) | .458 | .915 | .610 (.530-.682) | 1561 / 2076 ms |
 
 ## Run it on another mailbox
 
@@ -68,4 +68,4 @@ uv run python -m email_triage.triage_binary lora DATA.jsonl LABELS.tsv OUT_DIR
 uv run python -m email_triage.make_results DATA.jsonl OUT_DIR results.json
 ```
 
-Source of the numbers: [`results/email-triage/lora-triage.json`](../results/email-triage/lora-triage.json). Its `train` field says the labeling LLM was "never used as a grader"; that is meant for this study only, where nothing was graded by an LLM.
+Source of the numbers: [`results/email-triage/lora-triage.json`](../results/email-triage/lora-triage.json).

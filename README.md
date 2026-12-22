@@ -5,7 +5,7 @@
 
 **You can label 256 sentences. Is it better to fine-tune a small LLM on them or to fit a logistic regression?**
 
-On public email sentences, a LoRA fine-tune of Qwen2.5-0.5B beat TF-IDF + logistic regression by +4.9 points (97.5% interval +2.7 to +7.0). But a logistic regression on the same model's frozen embeddings came within a point: LoRA's lead there was +0.8 points (97.5% interval -0.6 to +2.3). That whole interval is below 4 points, the smallest gap set in advance as worth having. The 4 points are a judgement: a gain of one or two would not pay for the heavier setup. Some of the labels are [disputed](#how-far-to-trust-this).
+On public email sentences, a LoRA fine-tune of Qwen2.5-0.5B beat TF-IDF + logistic regression by +4.9 points (97.5% interval +2.7 to +7.0). But a logistic regression on the same model's frozen embeddings came within a point: LoRA's lead there was +0.8 points (97.5% interval -0.6 to +2.3). That whole interval is below 4 points, the smallest gap set in advance as worth having. The 4 points are a judgement: a gain of one or two would not pay for the heavier setup. See [Limitations](#limitations), label quality first.
 
 ![Left: accuracy of three systems at 64, 128, 256 and 512 labels. Right: LoRA minus each alternative at 256 labels with 97.5% intervals. The gap to TF-IDF is above zero; the gap to frozen embeddings includes zero and stays below 4 points.](docs/label-budget.svg)
 
@@ -49,7 +49,7 @@ Always giving the larger class scores 53.4%. Only the 256 row was planned; the o
 | Peak memory | 183 MB | 2.6 GB | 5.6 GB |
 | Size on disk | 290 KB | 30 KB + 1.0 GB base model | 9 MB + 1.0 GB base model |
 
-Measured on one laptop CPU (AMD Ryzen AI 7 350, no GPU), with PyTorch set to 8 threads. The six-settings row is the median of ten draws in the overnight run. LoRA's training time includes loading the model; the embeddings' doesn't. Embeddings ran in 32-bit arithmetic and LoRA with 16-bit autocast, so compare their times per sentence loosely.
+Measured on one laptop CPU (AMD Ryzen AI 7 350, no GPU), with PyTorch set to 8 threads. The six-settings row is the median of ten draws. LoRA's training time includes loading the model; the embeddings' doesn't. Embeddings ran in 32-bit arithmetic and LoRA with 16-bit autocast, so compare their times per sentence loosely.
 
 Exploratory, not in the plan: the embeddings scored +4.0 points (97.5% interval +2.0 to +6.0) above TF-IDF without any fine-tuning. They still need the 1 GB model for every prediction. TF-IDF is about 120 times faster per sentence.
 
@@ -57,24 +57,24 @@ Exploratory, not in the plan: the embeddings scored +4.0 points (97.5% interval 
 
 Exploratory. When a sentence has an explicit cue such as "please" or "can you", TF-IDF scores close to LoRA (77.6% and 78.3%), though the interval of that gap still allows a LoRA lead of 4 points. Without a cue it falls 6.4 points behind. [All slices and sizes](docs/label-budget-details.md).
 
-## How far to trust this
+## Limitations
 
-- **The labels are doubtful in places.** The dataset doesn't say who made them. One AI reader made 100 blind judgments (98 sentences, two of them twice), half on sentences labeled yes and half no, and disagreed with 17 (95% interval roughly 11 to 26%). Because that sample was balanced, 17% is not the error rate of the whole set, and a disagreement doesn't show which side is wrong. If labels were flipped at random, measured gaps would on average be smaller than the real ones: the lead over embeddings could then be larger than it looks. The disagreements may not be random: in 12 of the 17 the dataset says yes and the reader no, in 5 the reverse.
+- **Label quality is uncertain.** The dataset doesn't say who labeled it. As a check, a language model (Claude Opus 5.5) labeled 100 rows without seeing the dataset's labels, 50 of them labeled yes and 50 no (98 different sentences), and disagreed on 17 (95% interval roughly 11 to 26%). Because the sample was balanced, 17% is not the error rate of the whole set, and a disagreement doesn't show which side is wrong. If labels were flipped at random, measured gaps would on average be smaller than the real ones: the lead over embeddings could then be larger than it looks. The disagreements may not be random: in 12 of the 17 the dataset says yes and the model no, in 5 the reverse.
 - **One dataset, one base model, one LoRA recipe.** A larger model, a GPU budget or another task could change the answer.
-- **LoRA may have wanted more training.** In 5 of 10 draws it picked 6 epochs, the most on offer.
-- **An early probe came before the settings.** It scored the two baselines on the dataset's own 992-row test file, and the settings grid was fixed after that.
+- **LoRA may be undertrained.** In 5 of 10 draws it picked 6 epochs, the largest setting tried.
+- **The settings were not chosen fully blind.** The grid was fixed after a first test of the two baselines on the dataset's own 992-row test file, which the main result doesn't use.
 - **The intervals cover new draws from the same 1,200 training rows and resampled evaluation sentences**, not a new dataset.
-- **The source is mixed.** 2,246 of the 3,657 sentences in the file were found in the Enron archive. The others include mail from after 2010. The dataset's wiki gives other counts (4,213 training and 991 test sentences) than its files hold (3,657 and 992); this study uses the files, pinned by hash.
+- **The source is mixed.** 2,246 of the 3,657 sentences in the file were found in the Enron archive. The others include mail from after 2010. The dataset's wiki lists 4,213 training and 991 test sentences; its files hold 3,657 and 992. This study uses the files, pinned by hash.
 - **Some message context crosses the split.** Sentences found in more than 10 archive files were not linked to their messages, so at least 57 of the 3,604 rows share a message with a row on the other side ([details](docs/label-budget-details.md#how-the-numbers-are-made)).
 - **Pretraining overlap is possible.** Qwen may have seen Enron mail or this dataset. That could help both Qwen systems; it was not measured.
-- **The plan's date is only a commit date.** No outside registry holds it.
+- **The plan was not registered externally.** Its date is its commit date in this repository.
 
 ## Earlier studies
 
-- [The private inbox study](docs/private-inbox-study.md) is why this one exists. On 150 of the author's mail threads, LoRA beat TF-IDF by 2.0 points (95% interval -4.8 to +8.8). With systems that disagree as often as these two did, a test that small (two-sided exact McNemar at 5%) finds a true 5 point gap about 23% of the time.
+- [The private inbox study](docs/private-inbox-study.md): on 150 threads from the author's own inbox, LoRA beat TF-IDF by 2.0 points (95% interval -4.8 to +8.8). With systems that disagree as often as these two did, a test that small (two-sided exact McNemar at 5%) finds a true 5 point gap about 23% of the time.
 - [The grader study](docs/grader-study.md): five LLM graders scored the same answers, and the winning model changed with the grader.
 
-## Check it or rerun it
+## Reproduce
 
 ```bash
 uv run python reproduce.py --check                      # what CI runs
@@ -88,8 +88,8 @@ uv run python -m label_budget.run OUT --n 64 --draw 0   # retrains one point of 
 | `label_budget/` | Plan, data split, the three systems, statistics, this page's tables and figure |
 | `results/label-budget/` | Split, predictions, tuning record, raw timings |
 | `email_triage/`, `modellab/` | Code of the two earlier studies |
-| `reproduce.py`, `tests/` | The check behind the numbers, and tests that make it fail |
+| `reproduce.py`, `tests/` | The check of the published numbers against the result files, and the tests |
 
-**How this was made.** An AI agent (Claude Opus 5.5) wrote the plan, code and text of the label-budget study and ran it. Commits carry a `Co-Authored-By` line. For the private study, the stored result file says the author labeled the 150 test threads by hand and an LLM the 263 training threads. It doesn't name the LLM, and [nothing else confirms either](docs/private-inbox-study.md#data).
+## License
 
 MIT, see [LICENSE](LICENSE). The sentences belong to the dataset (Apache-2.0) and are not stored here, because they name real people.
