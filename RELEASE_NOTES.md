@@ -11,7 +11,7 @@
 **Changed**
 
 - The README is about this study. The private inbox study and the grader study have their own pages in `docs/`.
-- The private study now gives its interval (+2.0 points, 95% CI -4.8 to +8.8) and its power, says that its data are 413 threads read from Gmail's list view, and no longer uses a zero-shot row that was scored with a wrong rule. v1.0.0 called the two systems "statistically tied".
+- The private study now gives its interval (+2.0 points, 95% CI -4.8 to +8.8) and its power, says that its data are 413 threads read from Gmail's list view, and no longer uses a zero-shot row that was scored with a wrong rule. It also says what is on record about who labeled its threads: the result file names the author for the test set and an unnamed LLM for the training set, and nothing else confirms either. v1.0.0 called the two systems "statistically tied".
 - The grader study says what its own table shows: gemini-3.7-flash prefers kimi 35 to 11, claude-sonnet-5.5 prefers deepseek 32 to 18. An earlier sentence said kimi led only under lenient graders.
 - Older result files were renamed and rewritten as plain records in commit `c532310`; their numbers were carried over.
 

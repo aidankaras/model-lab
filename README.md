@@ -64,7 +64,7 @@ Exploratory. When a sentence has an explicit cue such as "please" or "can you", 
 - **LoRA may have wanted more training.** In 5 of 10 draws it picked 6 epochs, the most on offer.
 - **An early probe came before the settings.** It scored the two baselines on the dataset's own 992-row test file, and the settings grid was fixed after that.
 - **The interval covers new draws from the same 1,200 training rows**, not a new dataset.
-- **The source is mixed.** 2,246 of the 3,657 sentences in the file were found in the Enron archive. The others include mail from after 2010.
+- **The source is mixed.** 2,246 of the 3,657 sentences in the file were found in the Enron archive. The others include mail from after 2010. The dataset's wiki gives other counts (4,213 training and 991 test sentences) than its files hold (3,657 and 992); this study uses the files, pinned by hash.
 - **Some message context crosses the split.** Sentences found in more than 10 archive files were not linked to their messages, so at least 57 of the 3,604 rows share a message with a row on the other side ([details](docs/label-budget-details.md#how-the-numbers-are-made)).
 - **Pretraining overlap is possible.** Qwen may have seen Enron mail or this dataset. That would help both Qwen systems.
 - **The plan's date is only a commit date.** No outside registry holds it.
@@ -90,6 +90,6 @@ uv run python -m label_budget.run OUT --n 64 --draw 0   # retrains one point of 
 | `email_triage/`, `modellab/` | Code of the two earlier studies |
 | `reproduce.py`, `tests/` | The check behind the numbers, and tests that make it fail |
 
-**How this was made.** An AI agent (Claude Opus 5.5) wrote the plan, code and text of the label-budget study and ran it. Commits carry a `Co-Authored-By` line. The author labeled the 150 threads of the private study.
+**How this was made.** An AI agent (Claude Opus 5.5) wrote the plan, code and text of the label-budget study and ran it. Commits carry a `Co-Authored-By` line. Who labeled the threads of the private study is [recorded only in part](docs/private-inbox-study.md#data).
 
 MIT, see [LICENSE](LICENSE). The sentences belong to the dataset (Apache-2.0) and are not stored here, because they name real people.

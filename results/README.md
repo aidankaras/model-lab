@@ -22,7 +22,7 @@ Experiment IDs: `e` = model-comparison experiment, `t` = tooling test. Letters a
 
 | File | What it is |
 |---|---|
-| `email-triage/lora-triage.json` | Email triage study: regex rules vs TF-IDF + logistic regression vs zero-shot 1.5B vs LoRA-tuned 0.5B on 150 hand-labeled threads, with bootstrap CIs and McNemar tests. |
+| `email-triage/lora-triage.json` | Email triage study: regex rules vs TF-IDF + logistic regression vs zero-shot 1.5B vs LoRA-tuned 0.5B on 150 held-out threads, with bootstrap CIs and McNemar tests. |
 | `e01-e05-batch.json` | Five quick studies: cheap main-model shootout (E01), is a premium advisor model worth it (E02), compression fidelity on an 11k-word corpus (E03), free-model availability check (E04), verbosity tax derived from token counts (E05). |
 | `e01b-session-benchmark.json` | 10 tasks mined from real assistant sessions, no tools. Scores honesty (fabrication) more than capability. |
 | `e06a-goal-routing.json` | Router test A: can a cheap model assign 12 real goals to the right worker role? Per-model match counts, one batch each. |
@@ -39,7 +39,7 @@ Experiment IDs: `e` = model-comparison experiment, `t` = tooling test. Letters a
 
 ## Corrections to free-text findings
 
-The numbers in these files are as recorded. Two free-text `finding` fields say more than their numbers support; the files are kept byte for byte and `docs/grader-study.md` states the corrected reading:
+The numbers in these files are as recorded. Two free-text `finding` fields say more than their numbers support; the files are kept byte for byte and `docs/grader-study.md` states the corrected reading. Statements about who labeled something (`email-triage/lora-triage.json`, `e06b-scenario-routing.json`) are also as recorded at the time; no separate labeling record exists to confirm them.
 
 - `grader-robustness.json` says kimi's lead "exists only under the lenient graders (gemini, step-5, v4pro)". Its own rows show kimi with fewer passes than deepseek under step-5 (34 vs 35 of 36), tied for most under luna, the strictest grader (17, with glm), and tied under v4pro (29, with deepseek). The per-grader table from `python -m modellab.rollup` replaces that sentence.
 - `e06b-scenario-routing.json` says "the ceiling here is label quality, not model quality". The data show that 19 of 27 misses fall on five items labeled "none"; they do not show whether the labels or the models are wrong there.

@@ -3,7 +3,7 @@
 Usage: python -m email_triage.triage_binary {lora|zeroshot} DATA.jsonl TRAIN_LABELS.tsv OUT_DIR
 
 DATA.jsonl rows follow the schema in email_triage/metrics.py (tid,name,from,subject,snippet,date,labels,split,gold,prod).
-TRAIN_LABELS.tsv: `tid<TAB>0|1` labels for train rows (LLM-made in the original run; the gold test labels are human).
+TRAIN_LABELS.tsv: `tid<TAB>0|1` labels for train rows (LLM-made in the original run, according to its result file).
 Writes OUT_DIR/preds-<mode>.json with per-email latency. Latency covers tokenization plus the forward pass(es)
 for every system, so the numbers are comparable with baseline.py (vectorize + predict).
 

@@ -152,8 +152,8 @@ def build_results(rows: list[dict], model_preds: dict[str, dict]) -> dict:
     res = {
         "test_n": test_n,
         "ci": "95% percentile bootstrap over emails, 2000 resamples, seed 0",
-        "gold": "held-out emails hand-labeled by the author (single labeler); data not released for privacy",
-        "train": "older emails labeled by an LLM from a written rubric (never used as a grader); data not released",
+        "gold": "labels for the held-out emails, from the GOLD.tsv given to prepare.py; record who made them",
+        "train": "labels for the older emails, from the LABELS.tsv given to the training scripts; record who or what made them",
         "models": {},
     }
     prod = production_preds(rows)
