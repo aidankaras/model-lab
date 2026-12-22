@@ -49,7 +49,7 @@ Always giving the larger class scores 53.4%. Only the 256 row was planned; the o
 | Peak memory | 183 MB | 2.6 GB | 5.6 GB |
 | Size on disk | 290 KB | 30 KB + 1.0 GB base model | 9 MB + 1.0 GB base model |
 
-Measured on one laptop CPU (AMD Ryzen AI 7 350, no GPU), with PyTorch set to 8 threads. The six-settings row is the median of ten draws in the overnight run. LoRA's training time includes loading the model; the embeddings' doesn't. Embeddings ran in 32-bit arithmetic and LoRA mostly in 16-bit, so compare their times per sentence loosely.
+Measured on one laptop CPU (AMD Ryzen AI 7 350, no GPU), with PyTorch set to 8 threads. The six-settings row is the median of ten draws in the overnight run. LoRA's training time includes loading the model; the embeddings' doesn't. Embeddings ran in 32-bit arithmetic and LoRA with 16-bit autocast, so compare their times per sentence loosely.
 
 Exploratory, not in the plan: the embeddings scored +4.0 points (97.5% interval +2.0 to +6.0) above TF-IDF without any fine-tuning. They still need the 1 GB model for every prediction. TF-IDF is about 120 times faster per sentence.
 
@@ -59,7 +59,7 @@ Exploratory. When a sentence has an explicit cue such as "please" or "can you", 
 
 ## How far to trust this
 
-- **The labels are doubtful in places.** The dataset doesn't say who made them. One AI reader made 100 blind judgments (98 sentences, two of them twice), half on sentences labeled yes and half no, and disagreed with 17 (95% interval roughly 11 to 26%). Because that sample was balanced, 17% is not the error rate of the whole set, and a disagreement doesn't show which side is wrong. If labels were flipped at random, measured gaps would be smaller than the real ones: the lead over embeddings could then be larger than it looks. The disagreements may not be random: in 12 of the 17 the dataset says yes and the reader no, in 5 the reverse.
+- **The labels are doubtful in places.** The dataset doesn't say who made them. One AI reader made 100 blind judgments (98 sentences, two of them twice), half on sentences labeled yes and half no, and disagreed with 17 (95% interval roughly 11 to 26%). Because that sample was balanced, 17% is not the error rate of the whole set, and a disagreement doesn't show which side is wrong. If labels were flipped at random, measured gaps would on average be smaller than the real ones: the lead over embeddings could then be larger than it looks. The disagreements may not be random: in 12 of the 17 the dataset says yes and the reader no, in 5 the reverse.
 - **One dataset, one base model, one LoRA recipe.** A larger model, a GPU budget or another task could change the answer.
 - **LoRA may have wanted more training.** In 5 of 10 draws it picked 6 epochs, the most on offer.
 - **An early probe came before the settings.** It scored the two baselines on the dataset's own 992-row test file, and the settings grid was fixed after that.
@@ -71,7 +71,7 @@ Exploratory. When a sentence has an explicit cue such as "please" or "can you", 
 
 ## Earlier studies
 
-- [The private inbox study](docs/private-inbox-study.md) is why this one exists. On 150 of the author's mail threads, LoRA beat TF-IDF by 2.0 points (95% interval -4.8 to +8.8). With systems that disagree as often as these two did, a test that small finds a true 5 point gap about 23% of the time.
+- [The private inbox study](docs/private-inbox-study.md) is why this one exists. On 150 of the author's mail threads, LoRA beat TF-IDF by 2.0 points (95% interval -4.8 to +8.8). With systems that disagree as often as these two did, a test that small (two-sided exact McNemar at 5%) finds a true 5 point gap about 23% of the time.
 - [The grader study](docs/grader-study.md): five LLM graders scored the same answers, and the winning model changed with the grader.
 
 ## Check it or rerun it

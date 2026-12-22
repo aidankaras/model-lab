@@ -40,7 +40,7 @@ The per-thread predictions are private, so the counts in the second table are de
 
 - One inbox, 150 test threads with one labeler (according to the result file), one training seed.
 - Settings (TF-IDF `C=4.0`; LoRA 4 epochs, learning rate 3e-4, rank 16) were set by hand. There was no validation split and no record of how they were picked, so tuning against the test set can't be ruled out.
-- By the same record, training labels came from an LLM and test labels from a person. If the two follow different standards, that adds noise to the training set, of unknown size.
+- By the same record, training labels came from an LLM and test labels from a person. If the two follow different standards, the training labels are off by an unknown amount, at random or in one direction.
 - Library versions of that run were not recorded.
 
 ## A row that should not be used
