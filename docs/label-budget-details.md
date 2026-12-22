@@ -44,7 +44,7 @@ What stands out:
 
 - **Explicit cues.** With a cue ("please", "can you", "let me know", "let's"), all three systems score below the 82% that always answering yes would get. Without a cue, the two Qwen systems lead TF-IDF by about 6 points.
 - **Source.** All three do worse on sentences that were not found in the Enron archive.
-- **Shared misses.** On 149 of 2,404 sentences, every system was wrong in more than half of its ten draws. Some of these may be label errors; nobody has checked them.
+- **Shared misses.** On 149 of 2,404 sentences, every system was wrong in more than half of its ten draws. Some of these may be label errors. Three of them happened to be in the blind reading of 100; the other 146 have not been checked.
 
 ## How the numbers are made
 

@@ -12,7 +12,7 @@ The study that started this repository: does a LoRA fine-tune sort the author's 
 
 - 413 Gmail threads from one inbox, read from Gmail's list view in a browser: sender, subject and the preview line, no bodies, cut to 600 characters.
 - Test set: the 150 newest, labeled "needs attention" (71) or "skip" (79). The [result file](../results/email-triage/lora-triage.json) from October 2026 says the author labeled them by hand. No labeling record (who, when, how) was kept with it, so nothing here can confirm that.
-- Training set: the 263 older ones, labeled by an LLM from a written rubric, according to the same file. Which LLM: not recorded. Nobody measured how its labels compare with the test labels.
+- Training set: the 263 older ones, labeled by an LLM from a written rubric, according to the same file. Which LLM: not recorded. No comparison with the test labels is on record.
 - None of it is released. The scripts in `email_triage/` can run the same study on another mailbox; `pull.py` is a Gmail API route to such data and is not how these threads were collected.
 
 ## Results
@@ -38,9 +38,9 @@ The per-thread predictions are private, so the counts in the second table are de
 
 ## Limits
 
-- One inbox, one labeler according to the result file, 150 test threads, one training seed.
+- One inbox, 150 test threads with one labeler (according to the result file), one training seed.
 - Settings (TF-IDF `C=4.0`; LoRA 4 epochs, learning rate 3e-4, rank 16) were set by hand. There was no validation split and no record of how they were picked, so tuning against the test set can't be ruled out.
-- By the same record, training labels came from an LLM and test labels from a person. A mismatch between the two adds noise to the training set, of unknown size.
+- By the same record, training labels came from an LLM and test labels from a person. If the two follow different standards, that adds noise to the training set, of unknown size.
 - Library versions of that run were not recorded.
 
 ## A row that should not be used

@@ -141,8 +141,9 @@ def summarize(split: dict, runs: list[dict], slices: dict) -> dict:
                    for o in ("tfidf", "embed") for c in [compare(preds, PRIMARY_N, o, gold, groups, keep)]}}
     wrong = np.stack([np.stack(preds[s, PRIMARY_N]) != gold for s in SYSTEMS]).mean(1)  # systems x sentences
     out["all_systems_mostly_wrong"] = int((wrong > 0.5).all(0).sum())
-    out["time_s"] = {s: {str(n): {k: float(np.median([r[k] for r in runs if (r["system"], r["n"]) == (s, n)]))
-                                  for k in ("tune_s", "fit_s")} for n in DRAWS} for s in SYSTEMS}
+    seconds = {"tune_s": lambda r: r["tune_s"], "fit_s": lambda r: r["fit_s"], "total_s": lambda r: r["tune_s"] + r["fit_s"]}
+    out["time_s"] = {s: {str(n): {k: float(np.median([f(r) for r in runs if (r["system"], r["n"]) == (s, n)]))
+                                  for k, f in seconds.items()} for n in DRAWS} for s in SYSTEMS}
     return out
 
 

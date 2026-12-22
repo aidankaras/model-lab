@@ -70,7 +70,7 @@ def cost_table(s: dict) -> list[str]:
     rows.append("| Training once on 256 sentences | " + " | ".join(
         secs(b[k]["train_s"]) + (", nearly all embedding" if k == "embed" else "") for k in ORDER) + " |")
     rows.append("| Trying six settings, then training | " + " | ".join(
-        secs(s["time_s"][k][str(PRIMARY_N)]["tune_s"] + s["time_s"][k][str(PRIMARY_N)]["fit_s"])
+        secs(s["time_s"][k][str(PRIMARY_N)]["total_s"])
         + (" once embedded" if k == "embed" else "") for k in ORDER) + " |")
     rows.append("| One sentence, median / 95th percentile | " + " | ".join(
         f"{b[k]['p50']:.1f} / {b[k]['p95']:.1f} ms" for k in ORDER) + " |")
