@@ -1,7 +1,8 @@
--r requirements.txt
-# Exact pins so the email study can be re-run against a known stack. These resolve together on
-# Python 3.11-3.13 (checked with `pip install --dry-run`). triage_binary.py and baseline.py also write
-# the installed versions into each preds-*.json, so a result file records what produced it.
+# Exact pins so the email study can be re-run against a known stack. These resolve together for
+# Python >= 3.11 on Linux, macOS and Windows; CI checks this with
+# `uv pip compile requirements-train.txt --universal -p 3.11` (a resolve, not an install).
+# triage_binary.py and baseline.py also write the installed versions into each preds-*.json,
+# so a result file records what produced it. Not needed to reproduce the committed numbers.
 torch==2.15.0
 transformers==5.23.0
 peft==0.22.0

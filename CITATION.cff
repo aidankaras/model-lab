@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use this work, please cite it as below."
-title: "Model Lab"
-abstract: "Cost-per-passed-task evaluations of small and open models, with cross-family graders and baselines."
+title: "Model Lab: fine-tuned LLM vs simple baselines at a fixed labeling budget"
+abstract: "A planned comparison of a LoRA fine-tune of Qwen2.5-0.5B with logistic regression on TF-IDF features and on frozen embeddings, on public email sentences, with every label counted in the budget. Predictions, split and code are included."
 type: software
 authors:
   - family-names: Karas
@@ -9,6 +9,5 @@ authors:
     affiliation: Boston University
 repository-code: "https://github.com/aidankaras/model-lab"
 license: MIT
-version: 1.0.0
-date-released: 2026-11-04
-keywords: [llm-evals, lora, fine-tuning, baselines]
+version: 1.1.0
+keywords: [text-classification, lora, fine-tuning, baselines, small-data, evaluation]

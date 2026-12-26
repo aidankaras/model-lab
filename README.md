@@ -2,117 +2,94 @@
 
 [![CI](https://github.com/aidankaras/model-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/aidankaras/model-lab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
 
-Small, cheap, honest evaluations of which model is worth its price for a given job, run on real workloads instead of leaderboards.
+**You can label 256 sentences. Is it better to fine-tune a small LLM on them or to fit a logistic regression?**
 
-**TL;DR**
-- On a real email-triage task, a LoRA-tuned 0.5B model reached **70% accuracy** (95% CI 63-77%) against **53%** for the production regex rules. But a TF-IDF + logistic regression baseline that trains in 1.5 seconds got **68%**, and the difference between the two is not statistically significant (McNemar p = 0.70). With 263 training emails, the classic baseline is the better engineering choice: roughly two orders of magnitude faster per email (median 92 ms vs about 1 ms) and no deep-learning dependencies.
-- Across the model-comparison experiments, the ranking of models often depended on **which grader** scored them. Single-grader "A beats B" claims are treated as indicative only.
-- Paying for higher reasoning effort bought no clear quality gain on these tasks. The cheapest model (glm-5.3-flash) had the lowest cost per passed task under a single grader and under a majority of three graders, but the quality ranking of the other two models flips between those two grading schemes.
+On public email sentences, a LoRA fine-tune of Qwen2.5-0.5B beat TF-IDF + logistic regression by +4.9 points (97.5% interval +2.7 to +7.0). But a logistic regression on the same model's frozen embeddings came within a point: LoRA's lead there was +0.8 points (97.5% interval -0.6 to +2.3). That whole interval is below 4 points, the smallest gap set in advance as worth having. The 4 points are a judgement: a gain of one or two would not pay for the heavier setup. See [Limitations](#limitations), label quality first.
 
-![Email triage accuracy and F1 with 95% bootstrap confidence intervals](docs/email-triage.svg)
+![Left: accuracy of three systems at 64, 128, 256 and 512 labels. Right: LoRA minus each alternative at 256 labels with 97.5% intervals. The gap to TF-IDF is above zero; the gap to frozen embeddings includes zero and stays below 4 points.](docs/label-budget.svg)
 
-## Problem
+```bash
+uv run python reproduce.py    # rebuilds the tables and figures from saved predictions; no key, no model
+```
 
-Benchmarks measure the wrong thing for a personal assistant stack: a model can top a leaderboard and still be verbose enough to double output cost, weak at tool use, or prone to confident falsehoods. The question here is narrower: **which model gives the best value for each job, measured on tasks like the ones actually run?**
+## The comparison
 
-## Method
+The task is sentence-level: does this sentence from an email ask for or propose something? It is not inbox triage. The data is the public [Parakweet EmailIntentDataSet](https://github.com/ParakweetLabs/EmailIntentDataSet): 2,404 sentences for evaluation, 1,200 to draw training sets from.
 
-- **Cost per passed task.** Each task is pass/fail; the headline number is candidate spend divided by tasks passed. Zero passes means the number is undefined, not zero. The model-comparison experiments ran in a separate harness that is not in this repo. `python -m modellab.rollup` recomputes the reported numbers from the committed result files, using the helpers in `modellab/scoring.py`.
-- **Cross-family graders.** The rule is that the grader is never the candidate and never from the candidate's family (`grader_conflicts` / `assert_grader_separate`). It was broken in three places, and those cells are marked as contaminated in the result files: E02 (gemini-3.7-flash graded its own answers), and the deepseek cells of `grader-robustness.json` and of the majority column in `e08b-three-graders.json` (deepseek-v4-pro graded deepseek answers). `modellab.rollup` lists the last two.
-- **Fabrication = automatic fail.** A task passes only if the grader passes it and there are zero fabricated claims.
-- **Grader robustness.** After finding that rankings moved with the grader, the bar became a majority of three graders from different model families. The effort-ladder numbers below are reported both ways.
-- **Uncertainty is reported.** Email-triage metrics carry 95% percentile bootstrap intervals (2000 resamples over emails), and paired comparisons use an exact McNemar test (`email_triage/metrics.py`).
-- Costs in the result files were recorded after each run. Recorded spend across `results/` is about $0.61; some grading passes have no recorded cost.
+All labels count. The 256 include the ones used to choose settings: each system tries six settings on an inner 80/20 split, then trains on all 256. This is repeated for ten random draws. The [plan](label_budget/PLAN.md) fixed the size, both comparisons and the 4 point threshold before any evaluation sentence was scored.
 
-## Email triage: classic baseline vs small LLMs vs rules
-
-Binary "needs attention / skip" on 150 held-out real emails, hand-labeled by the author (71 important / 79 not). The split is by time: systems train on the 263 older emails and are tested on the 150 newest. Data is not released for privacy. Everything ran on a CPU laptop, $0 in API spend.
-
-| System | Acc (95% CI) | Precision | Recall | F1 (95% CI) | p50 / p95 latency | Train time |
-|---|---|---|---|---|---|---|
-| Production regex rules¹ | .533 (.453-.613) | 1.000 | .014 | .028 (.000-.088) | n/a | n/a |
-| Zero-shot Qwen2.5-1.5B-Instruct² | .447 (.367-.527) | .458 | .915 | .610 (.530-.682) | 1561 / 2076 ms | none |
-| TF-IDF + logistic regression | .680 (.600-.753) | .658 | .676 | .667 (.571-.748) | 1 / 7 ms³ | 1.5 s |
-| LoRA-tuned Qwen2.5-0.5B | .700 (.627-.773) | .691 | .662 | .676 (.576-.761) | 92 / 138 ms | 283 s |
-
-Paired McNemar tests against the LoRA model: rules p = 0.003, zero-shot p < 0.001, TF-IDF p = 0.70.
-
-¹ The `prod` column holds the stored decisions of the author's existing regex mail filter. Those rules are part of a private mail setup and are not in this repo, so this row cannot be inspected or re-run here.
-² Recorded with an earlier scoring method that compared only the first sub-token of "IMPORTANT" and "SKIP" at threshold 0. The script now scores the full label words and also reports a train-calibrated threshold; this row needs a re-run.
-³ Latency was recorded in whole milliseconds, so the TF-IDF median is only known to be about 1 ms. Zero-shot timing in that run excluded tokenization while the other systems included it.
-
-What this says:
-- The rules catch 1 of 71 important emails. As a filter they are close to useless.
-- The zero-shot model gets high recall only by calling nearly everything important (77 false positives, 2 true negatives), so its accuracy falls below the 52.7% majority-class rate.
-- The test finds no detectable difference between LoRA and TF-IDF at n = 150 (p = 0.70). That is not proof they are equal, but the fine-tune shows no measurable gain for its cost at this data size; more labeled data looks like the lever, not a bigger model.
-- The numbers above were produced by these scripts (`email_triage/baseline.py`, `email_triage/triage_binary.py`, `email_triage/make_results.py`) on the private data. Library versions for that run were not recorded. `requirements-train.txt` now pins a stack that installs together, and new runs write the installed versions into each predictions file. Since that run, the zero-shot scoring, the latency timing span and the p95 rule (now nearest rank) have changed; the LoRA, TF-IDF and rules accuracy numbers are not affected by those changes. Source: [`results/email-triage/lora-triage.json`](results/email-triage/lora-triage.json).
-
-## Model-comparison experiments
-
-| Experiment | Finding | Source |
+| LoRA compared with | Accuracy gap in points (97.5% interval) | Reading under the plan |
 |---|---|---|
-| Reasoning effort ladder (108 runs: 6 tasks x 3 effort levels x 2 runs x 3 models) | No effort level buys a clear quality win. Graded by gpt-6-luna alone: kimi-k2.6 17/36 passed ($0.0129 per pass), deepseek-v4.1-flash 14/36 ($0.0015), glm-5.3-flash 17/36 ($0.0009, 0 fabrications). Majority of three graders: kimi 29/36 ($0.0075), deepseek 16/36 ($0.0013, contaminated), glm 17/36 ($0.0009). | [`e08b-effort-ladder.json`](results/e08b-effort-ladder.json), [`e08b-three-graders.json`](results/e08b-three-graders.json) |
-| Grader robustness (5 graders, same answers) | On the three graders that scored every cell, spread was 5-7 of 12 points for kimi, 6-7 for deepseek and 2-4 for glm. With all five graders (kimi and deepseek only) it reached 6-9. kimi's apparent lead exists only under the lenient graders. | [`grader-robustness.json`](results/grader-robustness.json) |
-| Router test A: goal to worker role (12 goals, 3 models) | gpt-6-luna 12/12, glm-5.3-flash 12/12, deepseek-v4-flash 11/12. One rater, one batch each. | [`e06a-goal-routing.json`](results/e06a-goal-routing.json) |
-| Router test B: route decision (20 hand-labeled scenarios, 2 models, 2 runs each) | A harder test with a different conclusion: mean accuracy gpt-6-luna 0.675, deepseek-v4-flash 0.650. 19 of the 27 misses fall on the same five items with ambiguous labels, so label quality, not the model, limits the score. | [`e06b-scenario-routing.json`](results/e06b-scenario-routing.json) |
-| Session-mined benchmark (10 tasks, no tools) | glm 10/10, deepseek 10/10, kimi 7/10 (three fabricated-adjacent answers). Tests honesty, not capability. | [`e01b-session-benchmark.json`](results/e01b-session-benchmark.json) |
-| Prompt caching, long sessions | Caching works on glm-5.3-flash but saves only 21-35% of input cost because input is already cheap; cached vs fresh input price ratio is 1.56x on glm vs 6.7x on deepseek. | [`e07-prompt-cache.json`](results/e07-prompt-cache.json) |
-| Bot-wall browsing test | Negative: neither tool got past a Cloudflare-protected page with defaults. | [`t02-bot-wall.json`](results/t02-bot-wall.json) |
+| TF-IDF + logistic regression | +4.9 (+2.7 to +7.0) | better, size open |
+| Embeddings + logistic regression | +0.8 (-0.6 to +2.3) | no gain that matters |
 
-Every result file is described in [`results/README.md`](results/README.md), including what the model names refer to.
+"Size open" means LoRA is better than TF-IDF, but the interval doesn't settle whether the gain reaches 4 points.
 
-## How to reproduce
+A planned second look at the 1,481 sentences found in the Enron mail archive gives the same reading: +4.7 and +0.5 points.
+
+## Accuracy at each budget
+
+| Labels in total | Draws | TF-IDF + logistic regression | Embeddings + logistic regression | LoRA fine-tune |
+|---|---|---|---|---|
+| 64 | 5 | 63.8% (F1 0.64) | 70.3% (F1 0.69) | 67.9% (F1 0.70) |
+| 128 | 5 | 67.7% (F1 0.67) | 73.1% (F1 0.72) | 72.8% (F1 0.71) |
+| 256 (planned) | 10 | 71.4% (F1 0.70) | 75.4% (F1 0.74) | 76.3% (F1 0.75) |
+| 512 | 3 | 75.3% (F1 0.74) | 78.8% (F1 0.77) | 80.2% (F1 0.80) |
+
+Always giving the larger class scores 53.4%. Only the 256 row was planned; the others are exploratory and can't show where two curves cross.
+
+## What each option costs
+
+| | TF-IDF + logistic regression | Embeddings + logistic regression | LoRA fine-tune |
+|---|---|---|---|
+| Training once on 256 sentences | 0.12 s | 34 s, nearly all embedding | 4.5 min |
+| Trying six settings, then training | 0.29 s | 0.18 s once embedded | 17.2 min |
+| One sentence, median / 95th percentile | 1.0 / 1.8 ms | 128.5 / 185.7 ms | 124.9 / 183.0 ms |
+| Peak memory | 183 MB | 2.6 GB | 5.6 GB |
+| Size on disk | 290 KB | 30 KB + 1.0 GB base model | 9 MB + 1.0 GB base model |
+
+Measured on one laptop CPU (AMD Ryzen AI 7 350, no GPU), with PyTorch set to 8 threads. The six-settings row is the median of ten draws. LoRA's training time includes loading the model; the embeddings' doesn't. Embeddings ran in 32-bit arithmetic and LoRA with 16-bit autocast, so compare their times per sentence loosely.
+
+Exploratory, not in the plan: the embeddings scored +4.0 points (97.5% interval +2.0 to +6.0) above TF-IDF without any fine-tuning. They still need the 1 GB model for every prediction. TF-IDF is about 120 times faster per sentence.
+
+## Where they fail
+
+Exploratory. When a sentence has an explicit cue such as "please" or "can you", TF-IDF scores close to LoRA (77.6% and 78.3%), though the interval of that gap still allows a LoRA lead of 4 points. Without a cue it falls 6.4 points behind. [All slices and sizes](docs/label-budget-details.md).
+
+## Limitations
+
+- **Label quality is uncertain.** The dataset doesn't say who labeled it. As a check, a language model (Claude Opus 5.5) labeled 100 rows without seeing the dataset's labels, 50 of them labeled yes and 50 no (98 different sentences), and disagreed on 17 (95% interval roughly 11 to 26%). Because the sample was balanced, 17% is not the error rate of the whole set, and a disagreement doesn't show which side is wrong. If labels were flipped at random, measured gaps would on average be smaller than the real ones: the lead over embeddings could then be larger than it looks. The disagreements may not be random: in 12 of the 17 the dataset says yes and the model no, in 5 the reverse.
+- **One dataset, one base model, one LoRA recipe.** A larger model, a GPU budget or another task could change the answer.
+- **LoRA may be undertrained.** In 5 of 10 draws it picked 6 epochs, the largest setting tried.
+- **The settings were not chosen fully blind.** The grid was fixed after a first test of the two baselines on the dataset's own 992-row test file, which the main result doesn't use.
+- **The intervals cover new draws from the same 1,200 training rows and resampled evaluation sentences**, not a new dataset.
+- **The source is mixed.** 2,246 of the 3,657 sentences in the file were found in the Enron archive. The others include mail from after 2010. The dataset's wiki lists 4,213 training and 991 test sentences; its files hold 3,657 and 992. This study uses the files, pinned by hash.
+- **Some message context crosses the split.** Sentences found in more than 10 archive files were not linked to their messages, so at least 57 of the 3,604 rows share a message with a row on the other side ([details](docs/label-budget-details.md#how-the-numbers-are-made)).
+- **Pretraining overlap is possible.** Qwen may have seen Enron mail or this dataset. That could help both Qwen systems; it was not measured.
+- **The plan was not registered externally.** Its date is its commit date in this repository.
+
+## Earlier studies
+
+- [The private inbox study](docs/private-inbox-study.md): on 150 threads from the author's own inbox, LoRA beat TF-IDF by 2.0 points (95% interval -4.8 to +8.8). With systems that disagree as often as these two did, a test that small (two-sided exact McNemar at 5%) finds a true 5 point gap about 23% of the time.
+- [The grader study](docs/grader-study.md): five LLM graders scored the same answers, and the winning model changed with the grader.
+
+## Reproduce
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
-python -m pytest -q          # offline, no network, no model downloads
-ruff check .
-pre-commit run --all-files
-python -m modellab.rollup    # recompute the model-comparison numbers from results/
+uv run python reproduce.py --check                      # what CI runs
+uv pip install -r requirements-train.txt                # only for retraining
+uv run python -m label_budget.data download             # fetches the sentences and checks their hash
+uv run python -m label_budget.run OUT --n 64 --draw 0   # retrains one point of each system on a CPU
 ```
 
-Demo on the synthetic fixture (20 fake emails, all `example.com` / `acme.com`):
-
-```bash
-python -m email_triage.make_results tests/fixtures/emails_synth.jsonl /tmp/none /tmp/out.json
-python -m email_triage.chart results/email-triage/lora-triage.json /tmp/chart.svg
-```
-
-To run the email study on your own mailbox, you need a JSONL in the fixture schema (`tid,name,from,subject,snippet,date,labels,split,gold,prod`) plus a `tid<TAB>0|1` label file for the train rows. `pull.py` and `prepare.py` get you the JSONL from Gmail:
-
-```bash
-pip install -r requirements-pull.txt
-GMAIL_TOKEN=token.json python -m email_triage.pull RAW.jsonl 1500
-python -m email_triage.prepare RAW.jsonl DATA.jsonl --test-n 150 --prod-label "YOUR_FILTER_LABEL"
-# hand-label the emails listed in DATA.test-tids.txt as GOLD.tsv (tid<TAB>0|1), then:
-python -m email_triage.prepare RAW.jsonl DATA.jsonl --test-n 150 --prod-label "YOUR_FILTER_LABEL" --gold GOLD.tsv
-```
-
-`prepare.py` splits by time (the newest `--test-n` emails are the test set) and sets `prod` from a label your existing filter applies. Then:
-
-```bash
-pip install -r requirements-train.txt
-python -m email_triage.baseline DATA.jsonl LABELS.tsv OUT_DIR
-python -m email_triage.triage_binary lora DATA.jsonl LABELS.tsv OUT_DIR
-python -m email_triage.triage_binary zeroshot DATA.jsonl LABELS.tsv OUT_DIR
-python -m email_triage.make_results DATA.jsonl OUT_DIR results.json
-```
-
-The model-comparison JSONs in `results/` are recorded outputs. Raw transcripts and task prompts are not included, so those experiments are documented, not re-runnable from this repo.
-
-## Limits
-
-- Single labeler for the email gold set, n = 150. The confidence intervals are wide (about ±7 points on accuracy).
-- One LoRA fine-tune (seed 0), so its run-to-run variance is not measured. The hyperparameters (TF-IDF `C=4.0` and n-gram/`min_df` settings; LoRA 4 epochs, learning rate 3e-4, rank 16) were set by hand. There was no validation split and no record of how they were picked, so some tuning against the test set cannot be ruled out.
-- The 263 training labels were produced by an LLM from a written rubric, not by a human. That LLM was never used to grade any system.
-- CPU-only training and inference; latencies are for one machine and vary with load.
-- Model-comparison experiments use n = 1-2 runs per cell, small task sets (5-20), and in several cases one rater. They are indicative, not publishable.
-- The email data and the raw transcripts behind the other experiments are not released.
-- Model names and prices are as recorded at run time and will go stale.
+| Path | What it is |
+|---|---|
+| `label_budget/` | Plan, data split, the three systems, statistics, this page's tables and figure |
+| `results/label-budget/` | Split, predictions, tuning record, raw timings |
+| `email_triage/`, `modellab/` | Code of the two earlier studies |
+| `reproduce.py`, `tests/` | The check of the published numbers against the result files, and the tests |
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The sentences belong to the dataset (Apache-2.0) and are not stored here, because they name real people.

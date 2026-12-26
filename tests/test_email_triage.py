@@ -99,6 +99,27 @@ def test_mcnemar_exact_value():
     assert mcnemar_p(a, b) == 0.125
 
 
+def test_acc_diff_ci_hand_computed():
+    from email_triage.metrics import acc_diff_ci, mcnemar_exact_p
+
+    # LoRA vs TF-IDF in the committed results: 15 emails only LoRA got right, 12 only TF-IDF got right, n = 150.
+    # se = sqrt(27 - 3**2 / 150) / 150 = 0.03460; 0.020 -/+ 1.96 * se
+    assert acc_diff_ci(15, 12, 150) == (0.02, (-0.048, 0.088))
+    assert mcnemar_exact_p(15, 12) == 0.7011
+    assert acc_diff_ci(0, 0, 10) == (0.0, (0.0, 0.0))
+
+
+def test_build_results_reports_paired_difference():
+    r = rows()
+    test = [x for x in r if x["split"] == "test"]
+    right = [{"tid": x["tid"], "gold": x["gold"], "pred": x["gold"], "ms": 1} for x in test]
+    wrong_first = [dict(p, pred=1 - p["pred"]) if i == 0 else p for i, p in enumerate(right)]
+    res = build_results(r, {"lora": {"preds": right}, "tfidf": {"preds": wrong_first}})
+    d = res["acc_diff_vs_lora"]["tfidf"]
+    assert d["lora_minus_other"] == 0.1 and d["ci95"][0] < 0.1 < d["ci95"][1]
+    assert set(res["acc_diff_vs_lora"]) == {"tfidf", "production-rules"}
+
+
 def test_mcnemar_rejects_unpaired_lists():
     from email_triage.metrics import mcnemar_p
 
@@ -170,9 +191,19 @@ def test_chart_renders_svg():
 
     d = json.loads((ROOT / "results/email-triage/lora-triage.json").read_text())
     svg = render(d)
-    assert svg.startswith("<svg") and "LoRA 0.5B" in svg and "TF-IDF" in svg
+    assert svg.startswith("<svg") and "LoRA-tuned Qwen2.5-0.5B" in svg and "TF-IDF" in svg
+    assert "older scoring method" in svg  # the committed zero-shot row predates the fixed scoring and says so
+    assert "LoRA minus TF-IDF: +2.0 points (95% CI -4.8 to +8.8)" in svg
     # the committed chart is exactly what render() produces from the committed results
-    assert svg + "\n" == (ROOT / "docs/email-triage.svg").read_text()
+    assert svg + "\n" == (ROOT / "docs/email-triage.svg").read_text(encoding="utf-8")
+
+
+def test_chart_majority_rate():
+    from email_triage.chart import majority_rate
+
+    d = json.loads((ROOT / "results/email-triage/lora-triage.json").read_text())
+    rate, cls = majority_rate(d)
+    assert cls == "skip" and rate == pytest.approx(79 / 150)
 
 
 def test_best_threshold_maximizes_train_accuracy():

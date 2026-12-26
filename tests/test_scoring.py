@@ -66,6 +66,45 @@ def test_rollup_reproduces_readme_numbers():
     assert rollup.recorded_spend(res) == pytest.approx(0.61, abs=0.01)
 
 
+def test_rollup_by_grader():
+    from pathlib import Path
+
+    from modellab import rollup
+
+    g = rollup.by_grader(str(Path(__file__).parent.parent / "results"))
+    passed = {grader: {m: v["passed"] for m, v in per.items()} for grader, per in g.items()}
+    assert passed == {
+        "luna": {"kimi": 17, "deepseek": 14, "glm": 17},
+        "gemini": {"kimi": 35, "deepseek": 11, "glm": 16},
+        "v4pro": {"kimi": 29, "deepseek": 29, "glm": 26},
+        "sonnet": {"kimi": 18, "deepseek": 32},
+        "step5": {"kimi": 34, "deepseek": 35},
+    }
+    # luna's column must agree with the effort-ladder file's own pass counts
+    assert passed["luna"] == {m: v["passed_luna"] for m, v in rollup.effort_ladder(str(Path(__file__).parent.parent / "results")).items()}
+    # the only same-family pairing is deepseek-v4-pro grading deepseek
+    assert [(gr, m) for gr, per in g.items() for m, v in per.items() if v["same_family"]] == [("v4pro", "deepseek")]
+    # glm has the lowest cost per pass under each grader that scored all three models; kimi the highest everywhere
+    for gr, per in g.items():
+        cpp = {m: v["cost_per_pass"] for m, v in per.items()}
+        if len(cpp) == 3:
+            assert min(cpp, key=cpp.get) == "glm", gr
+        assert max(cpp, key=cpp.get) == "kimi", gr
+
+
+def test_grader_chart_matches_committed_svg():
+    from pathlib import Path
+
+    from modellab.chart import render
+
+    root = Path(__file__).parent.parent
+    svg = render(str(root / "results"))
+    assert svg.count("<circle") == 5 + 1 and "glm not graded" in svg  # 5 kimi dots + 1 legend marker
+    assert svg.index("gemini-3.7-flash") < svg.index("claude-sonnet-5.5")  # sorted by kimi minus deepseek
+    assert "kimi by 24" in svg and "deepseek by 14" in svg and "tied" in svg
+    assert svg + "\n" == (root / "docs/grader-passes.svg").read_text(encoding="utf-8")
+
+
 def test_rollup_cli_prints_table(capsys):
     from pathlib import Path
 
