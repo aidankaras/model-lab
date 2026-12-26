@@ -16,7 +16,7 @@ dependencies = []  # everything needed to check the results is in the dev group
 # The training stack (torch, transformers, peft) is in requirements-train.txt and is not needed to reproduce.
 dev = [
     "pytest==9.2.0",
-    "ruff==0.17.6",
+    "ruff==0.17.8",
     "pre-commit==4.7.0",
     "scikit-learn==1.9.1",
     "scipy==1.18.1; python_version >= '3.12'",
