@@ -3,8 +3,8 @@
 # `uv pip compile requirements-train.txt --universal -p 3.11` (a resolve, not an install).
 # triage_binary.py and baseline.py also write the installed versions into each preds-*.json,
 # so a result file records what produced it. Not needed to reproduce the committed numbers.
-torch==2.15.0
-transformers==5.23.0
+torch==2.16.0
+transformers==5.27.1
 peft==0.22.0
 accelerate==1.16.0
 datasets==5.2.0
